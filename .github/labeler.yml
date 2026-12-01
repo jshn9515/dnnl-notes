@@ -13,6 +13,11 @@ dependencies:
           - "pyproject.toml"
           - "uv.lock"
 
+dnnlpy:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "dnnlpy"
+
 tutorial:
   - changed-files:
       - any-glob-to-any-file:
