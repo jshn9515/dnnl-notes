@@ -129,6 +129,7 @@ p code:not(.sourceCode),
 li code:not(.sourceCode),
 td code:not(.sourceCode),
 dd code:not(.sourceCode) {
+    font-size: 0.95em;
     color: #990000;
     background-color: transparent;
 }
