@@ -60,7 +60,10 @@ dependencies = [
     "jupyter-cache>=1.0.0",
     "jupyterlab>=4.5.0",
 
-    # DNNL utilities
+    # Other utilities
+    "pyyaml==6.0.4",
+
+    # DNNL subpackage
     "dnnlpy[rl]>=2026.10.2"
 ]
 
