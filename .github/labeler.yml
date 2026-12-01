@@ -30,3 +30,8 @@ lang-en:
   - changed-files:
       - any-glob-to-any-file:
           - "en/**"
+
+cs221:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "courses/cs221/**"
