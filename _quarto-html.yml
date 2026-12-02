@@ -50,6 +50,11 @@ website:
       input-position: top
       language: en
   navbar:
+    left:
+      - text: Courses
+        menu: 
+          - text: CS221
+            href: courses/cs221/index.qmd
     right:
       - text: 中文
         href: zh/
