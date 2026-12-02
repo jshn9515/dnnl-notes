@@ -61,6 +61,13 @@ website:
       - text: English
         href: en/
   sidebar:
+    - id: cs221
+      title: "CS221: Artificial Intelligence: Principles and Techniques"
+      style: floating
+      contents:
+        - href: "courses/cs221/index.qmd"
+          text: Overview
+        - "courses/cs221/assignment4/assignment4.qmd"
     - id: zh
       style: floating
       collapse-level: 1
