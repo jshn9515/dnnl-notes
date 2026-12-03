@@ -644,7 +644,7 @@ $$
 \cos(2\pi s_1),\dots,\cos(\pi(ms_1 + ms_2 + \dots + ms_k))]
 $$
 
-其中，$\phi(s,m)\in\mathbb{R}^{(m+1)k}$。
+其中，$\phi(s,m)\in\mathbb{R}^{(m+1)^k}$。
 
 感兴趣的读者可以进一步了解傅里叶近似，以及傅里叶特征在不同应用场景下的有效性 [@konidaris2011FourierBasis]。
 
