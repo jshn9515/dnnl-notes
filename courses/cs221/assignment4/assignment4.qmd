@@ -1,0 +1,1390 @@
+---
+author: jshn9515
+date: 2026-11-15
+date-modified: 2026-12-02
+open-graph:
+  title: cs221-assignment4
+  description: "CS221 Assignment 4: Controlling Mountain Car"
+title: "CS221 Assignment 4: Controlling Mountain Car"
+order: 1
+---
+
+马尔可夫决策过程（MDP）可用于对存在不确定性的情境进行建模（现实世界中，这种情况十分常见）。在本作业中，你将实现相关算法以寻找最优策略：既包括已知状态转移和奖励的情况（使用 VI 算法），也包括未知这些信息的情况（使用 RL 算法）。你将在 Mountain Car [@moore1990MountainCar] 这一经典控制环境中应用这些算法。在该环境中，任务是控制一辆车爬上一座山。在最后一道题目中，你将不再通过学习 Q 值，而是直接利用策略梯度（Policy Gradient）方法来学习策略。
+
+![图 0 Mountain Car MDP 示意](figures/mountain_car.gif){width=40%}
+
+## Problem 1: Value Iteration
+
+在本题中，你将针对一个简单的游戏手动执行 value iteration，从而建立起对求解马尔可夫决策过程（MDP）的直觉。在此 MDP 中，相关设定如下：
+
+- 该游戏中的可能状态集合为 $\mathcal{S}=\{−2,−1,0,+1,+2\}$。
+- 对于所有非终止状态，其可能的动作集合均为 $\mathcal{A}(s)=\{a_1,a_2\}$。
+- 初始状态为 0，终止状态共有两个，即 $-2$ 和 $+2$。
+
+回想一下，转移函数 $P:\mathcal{S}\times\mathcal{A} \to \Delta\mathcal{S}$（即状态上的概率分布）刻画了在状态 $s$ 下采取动作 $a$ 后转移至下一状态 $s'$ 的概率，记作 $P(s'\mid s,a)$。
+
+在此 MDP 中，对于 $\forall i \in \{-1,0,1\} \subseteq \mathcal{S}$，转移动态由下式给出：
+
+- $P(i-1\mid i,a_1)=0.8$，$P(i+1\mid i,a_1)=0.2$；
+- $P(i-1\mid i,a_2)=0.7$，$P(i+1\mid i,a_2)=0.3$。
+
+可以将此 MDP 视为由状态 $\{−2,−1,0,+1,+2\}$ 构成的链。具体而言，执行动作 $a_1$ 时，agent 有 80% 的概率沿链向后移动，有 20% 的概率向前移动。同样，执行动作 $a_2$ 时，agent 有 70% 的概率向后移动，有 30% 的概率向前移动。我们将采用折扣因子 $\gamma=1$。
+
+该 MDP 的奖励函数为：
+
+$$
+R(s,a,s') =
+\begin{cases}
+  10, & \text{if } s' = -2 \\
+  50, & \text{if } s' = +2 \\
+  -5, & \text{otherwise}
+\end{cases}
+$$
+
+::: {.callout-warning}
+# Problem 1.a (3 pts)
+
+在 VI 的每一次迭代 $i \in \{1,2\}$ 之后，对于每个状态 $s \in \mathcal{S}$，其 $V^*_i(s)$ 的值是多少？回想一下，对于所有状态 $s \in \mathcal{S}$，有 $V^*_0(s)=0$。此外，对于任意迭代次数 $i$ 以及终止状态 $s_{\text{end}}$，均有 $V^*_i(s_{\text{end}})=0$。
+:::
+
+我们以初始 value function 为起点，执行两轮 value iteration。
+
+初始 value function 为：
+
+$$
+V_0(s)=0, \qquad \forall s \in \mathcal{S}
+$$
+
+Value Iteration 采用 Bellman 最优性更新：
+
+$$
+\begin{aligned}
+V_{k+1}(s) &= \max_{a \in \mathcal{A}} Q_k(s,a) \\
+Q_k(s,a) &= \sum_{s' \in \mathcal{S}} P(s'\mid s,a) \left[R(s,a,s') + \gamma V_k(s')\right]
+\end{aligned}
+$$
+
+因为 $\gamma=1$，且 $-2$、$+2$ 是终止状态，所以每轮都有 $V_k(-2)=V_k(2)=0$。
+
+**第一轮**
+
+由 $V_0(s)=0$，只需比较各动作的期望即时奖励。
+
+对于 $s=-1$：
+
+$$
+\begin{aligned}
+Q_0(-1,a_1) &= 0.8(10) + 0.2(-5) = 7,\\
+Q_0(-1,a_2) &= 0.7(10) + 0.3(-5) = 5.5.
+\end{aligned}
+$$
+
+因此 $V_1(-1)=7$，贪心动作为 $a_1$。
+
+对于 $s=0$：
+
+$$
+\begin{aligned}
+Q_0(0,a_1) &= 0.8(-5) + 0.2(-5) = -5,\\
+Q_0(0,a_2) &= 0.7(-5) + 0.3(-5) = -5.
+\end{aligned}
+$$
+
+因此 $V_1(0)=-5$，两个动作均为贪心动作。
+
+对于 $s=1$：
+
+$$
+\begin{aligned}
+Q_0(1,a_1) &= 0.8(-5) + 0.2(50) = 6,\\
+Q_0(1,a_2) &= 0.7(-5) + 0.3(50) = 11.5.
+\end{aligned}
+$$
+
+因此 $V_1(1)=11.5$，贪心动作为 $a_2$。
+
+第一轮结果为：
+
+| state | $V_1(s)$ |     action     |
+| :---: | :------: | :------------: |
+|  −2   |    0     |    terminal    |
+|  −1   |    7     |     $a_1$      |
+|   0   |    −5    | $a_1$ or $a_2$ |
+|   1   |   11.5   |     $a_2$      |
+|   2   |    0     |    terminal    |
+
+**第二轮**
+
+使用第一轮的 $V_1$ 同步更新所有状态。
+
+对于 $s=-1$：
+
+$$
+\begin{aligned}
+Q_1(-1,a_1) &= 0.8(10+0) + 0.2(-5-5) = 6,\\
+Q_1(-1,a_2) &= 0.7(10+0) + 0.3(-5-5) = 4.
+\end{aligned}
+$$
+
+因此 $V_2(-1)=6$，贪心动作为 $a_1$。
+
+对于 $s=0$：
+
+$$
+\begin{aligned}
+Q_1(0,a_1) &= 0.8(-5+7) + 0.2(-5+11.5) = 2.9,\\
+Q_1(0,a_2) &= 0.7(-5+7) + 0.3(-5+11.5) = 3.35.
+\end{aligned}
+$$
+
+因此 $V_2(0)=3.35$，贪心动作为 $a_2$。
+
+对于 $s=1$：
+
+$$
+\begin{aligned}
+Q_1(1,a_1) &= 0.8(-5-5) + 0.2(50+0) = 2,\\
+Q_1(1,a_2) &= 0.7(-5-5) + 0.3(50+0) = 8.
+\end{aligned}
+$$
+
+因此 $V_2(1)=8$，贪心动作为 $a_2$。
+
+第二轮结果为：
+
+| state | $V_2(s)$ |  action  |
+| :---: | :------: | :------: |
+|  −2   |    0     | terminal |
+|  −1   |    6     |  $a_1$   |
+|   0   |   3.35   |  $a_2$   |
+|   1   |    8     |  $a_2$   |
+|   2   |    0     | terminal |
+
+::: {.callout-warning}
+# Problem 1.b (1 pt)
+
+利用 $V^*_2(\cdot)$，对于所有非终止状态，相应的最优策略 $\pi^*$ 是什么？
+:::
+
+利用 $V_2^*(s)$，相应的贪心动作可通过下式获得：
+
+$$
+\pi^\*(s)=\arg\max_a\sum_{s'}P(s'\mid s,a)\left[R(s,a,s')+\gamma V_2^\*(s')\right]
+$$
+
+已知 $V_2^\*=(0,6,3.35,8,0)$，我们对每个非终止状态下的各项动作进行评估。
+
+对于 $s=-1$：
+
+$$
+\begin{aligned}
+Q(-1,a_1) &= 0.8(10) + 0.2(-5+3.35) = 7.67,\\
+Q(-1,a_2) &= 0.7(10) + 0.3(-5+3.35) = 6.505.
+\end{aligned}
+$$
+
+因此，$\pi^*(-1)=a_1$。
+
+对于 $s=0$：
+
+$$
+\begin{aligned}
+Q(0,a_1) &= 0.8(-5+6) + 0.2(-5+8) = 1.4,\\
+Q(0,a_2) &= 0.7(-5+6) + 0.3(-5+8) = 1.6.
+\end{aligned}
+$$
+
+因此，$\pi^*(0)=a_2$。
+
+对于 $s=1$：
+
+$$
+\begin{aligned}
+Q(1,a_1) &= 0.8(-5+3.35) + 0.2(50) = 8.68,\\
+Q(1,a_2) &= 0.7(-5+3.35) + 0.3(50) = 13.845.
+\end{aligned}
+$$
+
+因此，$\pi^\*(1)=a_2$。
+
+所以，相应的策略为：
+
+$$
+\pi^*(-1)=a_1,\quad \pi^*(0)=a_2,\quad \pi^*(1)=a_2.
+$$
+
+其中，$a_1$ 更倾向于向左移动，$a_2$ 更倾向于向右移动；两者的实际转移仍是随机的。终止状态 $-2$ 和 $+2$ 无需采取任何行动。
+
+## Problem 2: Transforming MDPs
+
+在计算机科学中，归约（reduction）这一概念非常强大：假设你能解决 A 类问题，而现在又想解决 B 类问题。如果你能将任何 B 类问题转化（归约）为 A 类问题，那么你也就自动获得了一种解决 B 类问题的方法，而且往往无需付出太多额外的工作！我们此前在探讨搜索问题时曾见过一个例子，即通过将 A* 算法归约为一致代价搜索（UCS）来解决问题。现在，让我们看看如何将其应用于马尔可夫决策过程（MDP）的求解。
+
+::: {.callout-warning}
+# Problem 2.a (4 pts)
+
+假设我们有一个 MDP，其状态集合为 $\mathcal{S}$，折扣因子为 $\gamma<1$。但是，我们手头有一个 MDP 求解器，它只能求解折扣因子为 1 的 MDP。我们如何利用这个受限的 MDP 求解器来求解原始 MDP？
+
+为此，我们定义一个新的 MDP，其状态集合为：
+
+$$
+\mathcal{S}' = \mathcal{S} \cup \{o\}
+$$
+
+其中，$\{o\}$ 是一个新引入的状态。
+
+我们保持动作集合不变，即：
+
+$$
+\mathcal{A}'(s) = \mathcal{A}(s)
+$$
+
+但新 MDP 的折扣因子必须保持为 $\gamma'=1$。
+
+你的任务是根据原始 MDP 来定义新 MDP 的转移概率 $P'(s'\mid s,a)$ 和奖励 $R'(s,a,s')$，使得对于所有状态 $s \in \mathcal{S}$，原始 MDP 与新 MDP 下的最优值 $V^*(s)$ 均相等。
+:::
+
+::: {.callout-tip}
+你可以将状态 $o$ 设为终止状态，使其值始终保持为 0。每个 MDP 的最优值必须满足怎样的递推关系？如果这些递推关系等价，你便可以证明各 MDP 的最优值是相同的。请回顾关于 MDP 的[课程内容](https://stanford-cs221.github.io/lectures/?trace=mdp)，以帮助你解决此问题。
+:::
+
+原始 MDP 的最优价值函数满足 Bellman 最优方程：
+
+$$
+V^*(s) = \max_{a \in \mathcal{A}(s)} \sum_{s' \in \mathcal{S}} P(s'\mid s,a)
+\left[R(s,a,s') + \gamma V^*(s') \right]
+$$
+
+为了将折扣因子 $\gamma<1$ 转换为 $\gamma'=1$，引入终止状态 $o$，并定义新的转移概率：
+
+$$
+P'(s'\mid s,a) =
+\begin{cases}
+  \gamma P(s'\mid s,a), & s'\in \mathcal{S}, \\
+  1-\gamma, & s'=o.
+\end{cases}
+$$
+
+对于任意 $s \in \mathcal{S}$ 和 $a \in \mathcal{A}(s)$，新的转移概率满足：
+
+$$
+\sum_{s'\in \mathcal{S}'} P'(s'\mid s,a) =
+\gamma\sum_{s'\in \mathcal{S}} P(s'\mid s,a) + (1-\gamma) = 1
+$$
+
+定义新的奖励函数：
+
+$$
+R'(s,a,s') =
+  \begin{cases}
+  R(s,a,s'), & s'\in \mathcal{S},\\
+  \sum_{x \in \mathcal{S}} P(x\mid s,a) R(s,a,x), & s'=o.
+\end{cases}
+$$
+
+其中，$o$ 为终止状态，满足 $V'^*(o)=0$。
+
+由于新 MDP 的折扣因子 $\gamma'=1$，其 Bellman 最优方程为：
+
+$$
+\begin{aligned}
+V'^*(s)
+&= \max_a \sum_{s'\in \mathcal{S}'} P'(s'\mid s,a)
+\left[R'(s,a,s') + V'^*(s') \right] \\
+&= \max_a \left[
+\gamma\sum_{s' \in \mathcal{S}} P(s'\mid s,a) \left[R(s,a,s') + V'^*(s') \right]
++ (1-\gamma) \sum_{s' \in \mathcal{S}} P(s'\mid s,a) R(s,a,s')\right] \\
+&= \max_a\sum_{s' \in \mathcal{S}} P(s'\mid s,a)
+\left[R(s,a,s') + \gamma V'^*(s') \right]
+\end{aligned}
+$$
+
+该方程与原始 MDP 的 Bellman 最优方程完全相同。由于 $\gamma<1$，Bellman 最优算子是压缩映射，其不动点唯一，因此：
+
+$$
+V'^*(s)=V^*(s), \quad \forall s \in \mathcal{S}
+$$
+
+因此，通过以概率 $1-\gamma$ 转移至零价值终止状态 $o$，可以将原始折扣 MDP 转换为折扣因子为 1 的 MDP，并利用受限求解器得到相同的最优价值函数。
+
+## Problem 3: Value Iteration on Mountain Car
+
+既然我们已经对通用 MDP 算法进行了一些练习，现在就让我们将其应用于一些控制问题。在机器人控制领域 [@moore1990RobotControl]，山地车（Mountain Car）是一个经典示例：你需要通过向左或向右加速，让一辆车到达位于山顶的目标位置。我们将使用 Farama Foundation 旗下的 Gymnasium（前身为 OpenAI Gym）所提供的实现。
+
+环境的状态由一对数值（位置，速度）表示。初始位置在山底的一个小范围内随机生成。在每一步中，车辆可以选择向左加速、向右加速或保持静止。状态转移直接由无摩擦环境下车辆在山坡上运动的物理规律决定。每一步都会根据车辆距离目标的远近以及当前速度，产生相应的奖励。
+
+首先，请安装运行 MountainCar 环境所需的所有依赖项。请注意，本次作业使用的是 Python 3.15 版本。为了熟悉该环境，你可以运行一个未经训练的 agent，让它在每一步都随机选择一个动作，并观察它的表现：
+
+```bash
+dnnlpy-cs221-a4-eval.exe --agent naive
+```
+
+你会发现该 agent 表现不佳，无法在规定时间内完成任务。
+
+如果我们想将 Value Iteration 应用于 `DiscreteGymMDP`（为什么不能应用于 `ContinuousGymMDP`？），就需要知道转移概率 $P(s'\mid s,a)$ 和奖励 $R(s,a,s')$。然而，在现实世界中，这些 $P$ 和 $R$ 通常是未知的，我们只能通过 `step()` 函数与环境进行交互。因此，一种确定最优策略的方法就是 Model-based Value Iteration：先通过蒙特卡洛模拟来估计 $\hat{P}$ 和 $\hat{R}$，然后再执行 VI。这就是 model-based RL 的一个例子。
+
+请查看 `algorithms.py` 中的 `RLAlgorithm` 类，了解 `get_action()` 和 `step()` 方法的作用；同时，观察 `simulate()` 函数，看看在按 episode 进行训练时，这些接口是如何被反复调用的。
+
+::: {.callout-note}
+这里的代码与原始 CS221 的有较大修改。首先，把所有 MDP 都修改为 `gym.Env` 的子类，统一了环境接口；其次，删除了 `state_to_index` 和 `index_to_state` 方法，直接使用 Gym 里提供的 `DiscretizeObservation` 类进行离散化；最后，加入了 `truncated` 标志，将终止状态和截断状态区分开来。请仔细阅读 `dnnlpy` 的文档，了解它们的行为。
+:::
+
+::: {.callout-warning}
+# Problem 3.a (5 pts)
+
+作为热身，请先实现课程中讲授的 Value Iteration 算法，并将其应用于第 1 题中的 NumberLine MDP。请在 `algorithms.py` 文件中完成 `ValueIteration` 类。提供的初始代码会传入两个 NumPy 数组，分别表示状态转移概率 $P$ 和奖励 $R$。此外还有一个可选的动作掩码 `action_mask`，用于指明在各状态下可执行的动作。请利用 NumPy 的向量化操作来更新价值函数，并返回每个状态对应的最优动作。注意，此处应保存动作的索引值（若某状态下无可用动作，则保存 `-1`）。
+:::
+
+首先，根据动作—价值函数的公式：
+
+$$
+Q_k(s,a) = \sum_{s' \in \mathcal{S}} P(s'\mid s,a) \left[R(s,a,s') + \gamma V_k(s')\right]
+$$
+
+对应的 Python 代码如下：
+
+```{.python filename="value_iteration.py"}
+def get_q(self) -> Array2D:
+    """Compute Q-values for all state-action pairs using current value function.
+
+    Returns:
+        np.ndarray: Q-values with shape ``(num_states, num_actions)``.
+    """
+    q_values = np.sum(
+        self.transitions
+        * (self.rewards + self.discount * self.values[None, None, :]),
+        axis=2,
+    )
+    q_values = np.where(self.action_mask, q_values, -np.inf)
+    return q_values
+```
+
+对于不可用动作，我们将其 $Q$ 值设为 `-inf`，以确保在求最大值时不会被选中。
+
+然后，使用 $Q$ 值来更新价值函数 $V$：
+
+$$
+V_{k+1}(s) = \max_{a \in \mathcal{A}(s)} Q_k(s,a)
+$$
+
+当前后两次迭代的价值函数 $V$ 之间的最大差值（也就是无穷范数）小于 $\epsilon$ 时，算法收敛。对于非法动作，我们将其 $V$ 值设为 `0`，方便后续计算最大差值。最大差值也可以通过 `np.linalg.norm(..., ord=np.inf)` 来计算。
+
+算法收敛后，我们还需要从 $Q$ 值中提取最优策略：
+
+$$
+\pi^*(s) = \arg\max_{a \in \mathcal{A}(s)} Q^*(s,a)
+$$
+
+对于不可用动作，我们将其 policy index 设为 `-1`。
+
+以上两步的完整 Python 代码如下：
+
+```{.python filename="value_iteration.py"}
+def compute_policy(self) -> Array1D:
+    """Compute the optimal policy using value iteration.
+
+    Returns:
+        np.ndarray: Optimal action indices for each state with shape ``(num_states,)``.
+    """
+    # 1. Iterate until convergence.
+    while True:
+        q_values = self.get_q()
+        new_values = np.max(q_values, axis=1)
+        new_values = np.where(self.state_mask, new_values, 0.0)
+
+        delta = np.max(np.abs(new_values - self.values))
+        self.values = new_values
+
+        if delta < self.epsilon:
+            break
+
+    # 2. Extract the optimal policy from the converged Q-values.
+    q_values = self.get_q()
+    new_policy = np.argmax(q_values, axis=1)
+    new_policy = np.where(self.state_mask, new_policy, -1)
+    return new_policy
+```
+
+这里的 `state_mask` 是一个 1D boolean 数组，表示每个状态是否有可用动作。对于没有可用动作的状态（例如，所有动作都未被探索），我们将其 reward 设为 `0`，并将 policy index 设为 `-1`。
+
+::: {.callout-warning}
+# Problem 3.b (10 pts)
+
+请在 `algorithms.py` 中实现 `ModelBasedMonteCarlo` 类。该类需在 agent 每执行 `calc_val_iter_every` 步后，运行一次 VI。算法需要维护以下数据结构（均为 NumPy 数组）：转移计数 $N$、累积奖励 $R$，以及一个用于记录已尝试动作 $S$ 的 boolean mask。`get_action()` 方法负责根据 VI 所确定的最新策略来决定 agent 的动作；`step()` 方法负责将上述数组归一化为转移张量 $\hat{P}$ 和奖励张量 $\hat{R}$，并每隔 `calc_val_iter_every` 步调用一次 VI。请完成 `ModelBasedMonteCarlo` 类中的 `get_action()` 和 `step()` 方法。
+:::
+
+`ModelBasedMonteCarlo` 类是一个 **model-based** 方法。虽然我们不知道环境模型，但通过蒙特卡洛估计，agent 可以学习到一个经验环境模型（即转移概率 $\hat{P}$ 和奖励函数 $\hat{R}$），然后使用 VI 来计算最优策略。VI 单次迭代的计算复杂度为 $O(|\mathcal{S}|^2|\mathcal{A}|)$，因此我们每隔 `calc_val_iter_every` 步运行一次。
+
+初始化部分，分为三个 NumPy 数组：
+
+- `transition_counts (N)`：用于记录每个 $(s,a,s')$ 转移的次数。
+- `reward_sums (R)`：用于记录每个 $(s,a,s')$ 转移的奖励总和。
+- `valid_actions (S)`：用于记录每个 $(s,a)$ 是否曾被尝试过。
+
+此外，我们还需要一个 `pi_indices` 数组来存储每个状态下的最优动作索引。在 `get_action()` 方法中，我们需要访问这个数组来选择动作。如果某个状态下没有可用动作，则为 `-1`。
+
+对于 `get_action()` 方法，我们使用 $\epsilon$-greedy 策略来选择动作。随着训练的进行，$\epsilon$ 会逐渐衰减，从而减少探索行为。如果当前状态下没有可用动作，或者在探索阶段（`explore=True`）随机选择动作的概率小于 $\epsilon$，agent 会随机选择一个动作。对应的 Python 代码如下：
+
+```{.python filename="model_based_monte_carlo.py"}
+@override
+def get_action(self, state: int, explore: bool = True) -> ActionT:
+    r"""Select an action for the given state using an epsilon-greedy policy.
+
+    Args:
+        state (int): The current environment state index.
+        explore (bool, optional): Whether to enable exploration during action selection.
+            Defaults to ``True``.
+
+    Returns:
+        ActionT: The action selected by the agent.
+    """
+    if explore:
+        self.num_iters += 1
+
+    if self.num_iters < 2e4:  # Always explore
+        epsilon = 1.0
+    elif 2e4 <= self.num_iters <= 1e6:  # Use the default eps
+        epsilon = self.epsilon
+    else:  # >1e6
+        epsilon = self.epsilon / math.log(self.num_iters - 1e6 + 1)  # decay
+
+    policy_idx = self.pi_indices[state]
+
+    # Randomly select an action if the policy index is -1 (no available action)
+    # or if we are exploring and a random number is less than epsilon.
+    if policy_idx == -1 or (explore and self.rng.random() < epsilon):
+        return self.rng.choice(self.actions)
+
+    return self.actions[policy_idx]
+```
+
+对于 `step()` 方法，我们需要更新经验环境模型。我们会根据观察到的转移 $T(s,a,r,s')$ 来更新 $N$、$R$、$S$。每当步数达到 `calc_val_iter_every` 的倍数时，我们会计算 $\hat{P}$ 和 $\hat{R}$，并更新一次策略。
+
+已知 $N$、$R$ 和 $S$，计算 $\hat{P}$ 和 $\hat{R}$ 的公式如下：
+
+$$
+\begin{gathered}
+\hat{P}(s,a,s') = \frac{N(s,a,s')}{\sum_{x} N(s,a,x)} \\
+\hat{R}(s,a,s') = \frac{R(s,a,s')}{N(s,a,s')}
+\end{gathered}
+$$
+
+完整的 Python 代码如下：
+
+```{.python filename="model_based_monte_carlo.py"}
+@override
+def step(self, transition: MDPTransition[int, ActionT]) -> None:
+    """Update the empirical environment model using an observed transition.
+
+    Args:
+        transition (MDPTransition): A tuple containing the current step's transition
+            information: state, action, reward, next_state, and termination / truncation
+            flags.
+    """
+    s = transition.state
+    a = self.actions.index(transition.action)
+    ns = transition.next_state
+
+    self.transition_counts[s, a, ns] += 1
+    self.reward_sums[s, a, ns] += transition.reward
+    self.valid_actions[s, a] = True
+
+    if self.num_iters > 0 and self.num_iters % self.calc_val_iter_every == 0:
+        # 1. Count total transitions for each (state, action)
+        total_counts = np.sum(self.transition_counts, axis=2, keepdims=True)
+
+        # 2. Estimate transition probabilities
+        transition_probs = np.divide(
+            self.transition_counts,
+            total_counts,
+            out=np.zeros_like(self.transition_counts),
+            where=total_counts > 0,
+        )
+
+        # 3. Estimate average rewards
+        average_rewards = np.divide(
+            self.reward_sums,
+            self.transition_counts,
+            out=np.zeros_like(self.reward_sums),
+            where=self.transition_counts > 0,
+        )
+
+        # 4. Run value iteration to update the policy
+        vi = ValueIteration(
+            transitions=transition_probs,
+            rewards=average_rewards,
+            discount=self.discount,
+            action_mask=self.valid_actions,
+        )
+        self.pi_indices = vi.compute_policy()
+```
+
+我们在这里使用 `np.divide` 来避免除以零的情况。`out` 参数指定了输出数组，而 `where` 参数确保只有在总计数大于零时才进行除法操作。也可以使用 `np.nan_to_num` 来处理除零情况，但这里我们选择了更直接的方式。
+
+::: {.callout-warning}
+# Problem 3.c (2 pts)
+
+运行 `dnnlpy-cs221-a4-train.exe --agent value-iteration`，利用你前文中实现的 Model-based Value Iteration 来训练 agent，并查看每个 episode 的奖励曲线图。该命令默认会执行三次独立的训练实验，因此你将得到三条不同的训练曲线。每张图都展示了训练过程中每个 episode 的奖励（蓝色），随后是评估过程中每个 episode 的奖励（绿色）。在评估阶段，agent 不再进行探索。请对生成的图表进行分析，并讨论其性能表现。此外，请探讨在哪些情况下，Model-based Value Iteration 通常表现不佳。你的结果应包含全部三张奖励曲线图，并用 3−4 句话说明以下内容：
+
+1. 训练奖励随训练轮次的变化情况（奖励何时开始提升，以及最终稳定的数值大约是多少，三次实验结果的一致性如何）。
+2. 训练奖励（蓝色曲线）与评估奖励（绿色曲线）的对比情况，并分析其原因。
+3. 举出一个 Model-based Value Iteration 通常表现不佳的情境，并解释原因。
+
+你还可以运行 `dnnlpy-cs221-a4-eval.exe --agent value-iteration`，直观地观察训练好的 agent 如何执行任务。完整参数在 `--help` 中有详细说明。
+:::
+
+::: {.callout-tip}
+如果在大约 500 个 episode 后仍未见奖励有所提升，请仔细检查你的 `ValueIteration` 或 `step()` 的实现。
+:::
+
+实验统一设置 `num_trials=3`，每次训练 1000 个 episode，每次评估 500 个 episode。固定随机数种子 `seed=42`，训练曲线为蓝色，评估曲线为绿色。由于训练过程中 agent 会进行探索，因此训练曲线通常低于评估曲线。
+
+训练 agent 的命令如下：
+
+```bash
+dnnlpy-cs221-a4-train.exe --agent value-iteration --seed 42
+```
+
+评估 agent 的命令如下：
+
+```bash
+dnnlpy-cs221-a4-eval.exe --agent value-iteration --seed 42
+```
+
+取其中一张图像作为示例，展示训练奖励和评估奖励随 episode 的变化情况：
+
+![图 3.c Model-based Value Iteration](figures/value_iteration_0.svg)
+
+三次试验的训练曲线都在约第 25 至 75 个 episode 明显上升，前 25 个 episode 的平均奖励约为 −740，最后 100 个 episode 的平均奖励则分别为 −229.0、−224.3 和 −236.0。绿色评估曲线的平均奖励分别为 −115.8、−115.8 和 −109.3，均高于各自的训练后期水平，且波动更小。评估时 agent 固定使用学到的贪心策略，训练时的随机探索动作则可能打断小车积累动量的过程。对于状态空间很大、关键转移又很少被采样的任务（例如稀疏奖励迷宫），Model-based Value Iteration 容易因转移概率估计不准而选错动作。
+
+## Problem 4: Q-Learning Mountain Car
+
+在前一个问题中，我们已经了解了 Value Iteration 如何利用描述游戏完整动态的 MDP 来求出最优策略。我们也探讨了 Model-based Value Iteration（结合蒙特卡洛模拟）如何处理环境模型最初未知的情况：即使最初不知道 MDP 的状态转移和奖励机制，也可以先通过模拟来估计 MDP 的动态特性，再学习相应的最优策略。这种方法称为 **model-based RL**，因为它依赖于对环境模型的估计。
+
+然而，假设你需要控制现实世界中的一个复杂系统，而要明确地对所有可能的状态转移和奖励进行建模又极其困难（甚至不可行），在这种情况下，我们又该如何找到最优策略呢？接下来，我们将探讨 **model-free RL** 如何在这种条件下实现这一目标。
+
+::: {.callout-warning}
+# Problem 4.a (10 pts)
+
+对于离散化的 MDP，我们拥有一组有限的（状态，动作）对。我们将使用课堂上介绍的 Q-learning 更新规则，来学习每一对（状态，动作）对应的 Q 值。在 `TabularQLearning` 类中，Q-table 是一个形状为 `(num_states, num_actions)` 的 NumPy 数组。请实现 `get_action()` 方法（根据 `epsilon` 选择动作）以及 `step()` 方法（利用给定的索引更新数组中对应的条目）。注意，这里不能使用 Python 字典。
+:::
+
+首先，实现 `get_action()` 方法。该方法根据当前状态选择一个动作，使用 $\epsilon$-greedy 策略：以概率 $\epsilon$ 随机选择一个动作，以概率 $1-\epsilon$ 选择当前状态下 Q 值最大的动作。对应的 Python 代码如下：
+
+```{.python filename="tabular_q_learning.py"}
+@override
+def get_action(self, state: int, explore: bool = True) -> ActionT:
+    r"""Select an action for the given state using an epsilon-greedy policy.
+
+    Args:
+        state (int): The current environment state index.
+        explore (bool, optional): Whether to enable exploration during action
+            selection. Defaults to ``True``.
+
+    Returns:
+        ActionT: The action selected by the agent.
+    """
+    if explore:
+        self.num_iters += 1
+
+    if self.num_iters < 2e4:  # Always explore
+        epsilon = 1.0
+    elif 2e4 <= self.num_iters <= 1e5:  # Use the default eps
+        epsilon = self.epsilon
+    else:  # >1e5
+        epsilon = self.epsilon / math.log(self.num_iters - 1e5 + 1)  # decay
+
+    if explore and self.rng.random() < epsilon:
+        return self.rng.choice(self.actions)
+    else:
+        action_idx = int(np.argmax(self.Q[state]))
+        return self.actions[action_idx]
+```
+
+然后，实现 `step()` 方法。该方法根据观察到的转移 $T(s,a,r,s')$ 来更新 Q 值。我们使用 Q-learning 的更新规则：
+
+$$
+Q(s,a) \leftarrow Q(s,a) + \alpha \left[r + \gamma \max_{a'} Q(s',a') - Q(s,a)\right]
+$$
+
+注意，`terminated` 标志指示当前状态是否为终止状态。如果是终止状态，则不考虑未来的 Q 值。也就是说，$\max_{a'} Q(s',a')$ 应该为 0。但是，`truncated` 标志指示当前状态是否为截断状态（例如达到最大步数），在这种情况下，我们仍然考虑未来的 Q 值，正常计算 $\max_{a'} Q(s',a')$。
+
+对应的 Python 代码如下：
+
+```{.python filename="tabular_q_learning.py"}
+@override
+def step(self, transition: MDPTransition[int, ActionT]) -> None:
+    r"""Update the Q-table using an observed transition.
+
+    Args:
+        transition (MDPTransition): A tuple containing the current step's transition
+            information: state, action, reward, next_state, and termination / truncation
+            flags.
+    """
+    s = transition.state
+    a = self.actions.index(transition.action)
+    ns = transition.next_state
+
+    if transition.terminated:
+        target = transition.reward
+    else:
+        target = transition.reward + self.discount * np.max(self.Q[ns])
+
+    self.Q[s, a] += self.step_size * (target - self.Q[s, a])
+```
+
+::: {.callout-warning}
+# Problem 4.b (5 pts)
+
+在连续状态下的 Q-learning 中，我们需要使用函数近似。函数近似的第一步是从给定状态中提取特征。不同复杂度的特征提取器适用于不同的问题：在线性或多项式特征提取器在处理较简单问题时表现良好，但在其他问题中可能并不适用。针对 MountainCar 任务，我们将采用傅里叶特征提取器。
+
+对于傅里叶特征提取器，其目标是通过余弦分量之和来近似 Q 值。给定状态 $s=[s_1,s_2,\dots,s_k]$ 和最大系数 $m$，特征提取器 $\phi$ 定义如下：
+
+$$
+\phi(s, m) = [\cos(0),\cos(\pi s_1),\dots,\cos(\pi s_k),
+\cos(2\pi s_1),\dots,\cos(\pi(ms_1 + ms_2 + \dots + ms_k))]
+$$
+
+其中，$\phi(s,m)\in\mathbb{R}^{(m+1)^k}$。
+
+感兴趣的读者可以进一步了解傅里叶近似，以及傅里叶特征在不同应用场景下的有效性 [@konidaris2011FourierBasis]。
+
+在你所实现的代码中，还引入了另一个变量 `scale`，它作用于输入状态的不同维度。我们提供了一个示例，展示了在给定 $s=(s_1, s_2)$、$\text{scale}=[d_1, d_2]$ 以及 $m=2$ 的情况下，如何计算这种傅里叶特征。具体而言，我们通过考虑状态中各分量在经过缩放后的所有组合，来确定所有的项，如下表所示。
+
+|           |    $0$    |      $d_1s_1$      |      $2d_1s_1$      |
+| :-------: | :-------: | :----------------: | :-----------------: |
+|    $0$    |    $0$    |      $d_1s_1$      |      $2d_1s_1$      |
+| $d_2s_2$  | $d_2s_2$  | $d_1s_1 + d_2s_2$  | $2d_1s_1 + d_2s_2$  |
+| $2d_2s_2$ | $2d_2s_2$ | $d_1s_1 + 2d_2s_2$ | $2d_1s_1 + 2d_2s_2$ |
+
+据此，我们的特征提取器将返回一个包含 9 个元素的 NumPy 数组：
+
+$$
+[\cos(0), \cos(d_1s_1\pi), \cos(2d_1s_1\pi), \cos(d_2s_2\pi), 
+\cos((d_1s_1 + d_2s_2)\pi), \dots, \cos((2d_1s_1 + 2d_2s_2)\pi)]
+$$
+
+如果存在第三个维度 $s_3$，我们需要将上述 9 个项与 $(0,d_3s_3, 2d_3s_3)$ 进行 outer-sum 运算，随后将结果乘以 $\pi$，并对所得的 27 个元素分别应用余弦函数。
+
+请在 `utils.py` 中实现 `fourier_feature_extractor`。你可以参考 `polynomial_feature_extractor` 的实现，或许有助于你熟悉 NumPy 的用法。
+:::
+
+对应的 Python 代码如下：
+
+```{.python filename="fourier_feature_extractor.py"}
+def fourier_feature_extractor(
+    state: Array1D,
+    max_coeff: int = 5,
+    scale: npt.ArrayLike | None = None,
+    low: Array1D | None = None,
+    high: Array1D | None = None,
+) -> Array1D:
+    r"""Extracts Fourier features from the given state up to the specified maximum
+    coefficient.
+
+    Args:
+        state (np.ndarray): A state vector. The default scale assumes two dimensions.
+        max_coeff (int, optional): The maximum coefficient for the Fourier features.
+            Defaults to 5.
+        scale (npt.ArrayLike, optional): An optional scaling factor for each dimension
+            of the state. If provided, each dimension of the state will be multiplied
+            by the corresponding scale factor before computing the Fourier features.
+            If not provided, the default is ``[1, 15]`` for raw states and ``[1, 1]``
+            for normalized states.
+        low (np.ndarray, optional): The lower bound of the state space for normalization.
+            Provide with ``high`` to normalize the state to ``[0, 1]`` before scaling.
+            Defaults to ``None``.
+        high (np.ndarray, optional): The upper bound of the state space for normalization.
+            Provide with ``low`` to normalize the state to ``[0, 1]`` before scaling.
+            Defaults to ``None``.
+
+    Returns:
+        np.ndarray: A 1D array containing the Fourier features of the input state,
+        including all combinations of the state dimensions up to the specified maximum
+        coefficient.
+    """
+    if (low is None) ^ (high is None):
+        raise AssertionError('`low` and `high` must both be provided or both be None.')
+
+    if low is not None and high is not None:
+        state = (state - low) / (high - low)
+        default_scale = [1.0, 1.0]
+    else:
+        default_scale = [1.0, 15.0]
+
+    scale = np.asarray(default_scale if scale is None else scale)
+    features = np.array([0.0])
+
+    for s, sc in zip(state, scale, strict=True):
+        new_features = np.arange(max_coeff + 1) * (s * sc)
+        features = features[:, None] + new_features[None, :]
+        features = features.flatten()
+
+    return np.cos(np.pi * features)
+```
+
+::: {.callout-warning}
+# Problem 4.c (10 pts)
+
+现在，我们可以通过计算状态特征 $\phi(s)$ 与 `self.weight` 中对应动作的权重列向量之间的点积，来求出每个（状态，动作）对的 Q 值。与直接更新 Q 值的 tabular Q-learning 不同，在使用 function-approx 的方法中，我们更新的是与各个特征相关联的权重。请利用 `fourier_feature_extractor`，在 `algorithms.py` 里完成 `FunctionApproxQLearning` 的实现。
+:::
+
+首先，我们来计算 $Q$ 值。对于每个动作 $a$，我们将状态特征 $\phi(s)$ 与对应的权重 $w_a$ 进行点积，得到 $Q(s,a)$：
+
+$$
+Q(s,a) = \phi(s)^\top w_a
+$$
+
+对应的 Python 代码有两种写法。一种是给定状态 $s$ 和动作 $a$，计算单个 $Q(s,a)$：
+
+```{.python filename="function_approx_q_learning.py"}
+def get_single_q(self, state: StateT, action: ActionT) -> float:
+    r"""Estimate the Q-value for a state-action pair.
+
+    Args:
+        state (StateT): The current environment state.
+        action (ActionT): The action to evaluate.
+
+    Returns:
+        float: The estimated Q-value.
+    """
+    phi = self.feature_extractor(state)
+    idx = self.actions.index(action)
+    q_value = np.dot(phi, self.weight[:, idx])
+    return float(q_value)
+```
+
+还有一种是给定状态 $s$，计算所有动作的 $Q(s,a)$：
+
+```{.python filename="function_approx_q_learning.py"}
+def get_vector_q(self, state: StateT) -> Array1D:
+    r"""Estimate the Q-values for all actions in a given state.
+
+    Args:
+        state (StateT): The current environment state.
+
+    Returns:
+        np.ndarray: An array of estimated Q-values for each action.
+    """
+    phi = self.feature_extractor(state)
+    q_values = phi @ self.weight
+    return q_values
+```
+
+`get_action()` 方法与 tabular Q-learning 类似：
+
+```{.python filename="function_approx_q_learning.py"}
+@override
+def get_action(self, state: StateT, explore: bool = True) -> ActionT | None:
+    r"""Select an action for the given state using an epsilon-greedy policy.
+
+    Args:
+        state (StateT): The current environment state.
+        explore (bool, optional): Whether to enable exploration during action
+            selection. Defaults to ``True``.
+
+    Returns:
+        ActionT | None: The action selected by the agent.
+    """
+    if explore:
+        self.num_iters += 1
+
+    if self.num_iters < 2e4:  # Always explore
+        epsilon = 1.0
+    elif 2e4 <= self.num_iters <= 1e5:  # Use the default eps
+        epsilon = self.epsilon
+    else:  # >1e5
+        epsilon = self.epsilon / math.log(self.num_iters - 1e5 + 1)  # decay
+
+    if explore and self.rng.random() < epsilon:
+        actions = np.array(self.actions)
+        return self.rng.choice(actions)
+    else:
+        q_values = self.get_vector_q(state)
+        return self.actions[np.argmax(q_values)]
+```
+
+然后是 `step()` 方法：
+
+```{.python filename="function_approx_q_learning.py"}
+@override
+def step(self, transition: MDPTransition[StateT, ActionT]) -> None:
+    r"""Update the action-specific weights using an observed transition.
+
+    Args:
+        transition (MDPTransition): A tuple containing the current step's transition
+            information: state, action, reward, next_state, and termination / truncation
+            flags.
+    """
+    T = transition
+    a = self.actions.index(T.action)
+    phi = self._features(T.state)
+    old_values = self.get_single_q(T.state, T.action)
+
+    if transition.terminated:
+        new_values = T.reward
+    else:
+        q_values = self.get_vector_q(T.next_state)
+        new_values = T.reward + self.discount * np.max(q_values)
+
+    self.weight[:, a] += self.step_size * (new_values - old_values) * phi
+```
+
+注意，此时 `weight` 是一个形状为 `(num_features, num_actions)` 的 NumPy 数组。每次更新时，我们只更新与当前动作 $a$ 对应的权重列 $w_a$，而其他动作的权重保持不变。
+
+::: {.callout-warning}
+# Problem 4.d (2 pts)
+
+请分别运行 `dnnlpy-cs221-a4-train.exe --agent tabular` 和 `--agent function-approx`，查看 tabular Q-learning 与 function-approx Q-learning 各自的运行结果图，并对这些图进行分析。与前一部分类似，每条命令都会分别执行三次独立的训练实验。如果你的实验结果图未能收敛至优于初始奖励的水平，请务必仔细检查 `step()` 函数的实现。在此任务中，tabular Q-learning 的表现通常会优于 function-approx Q-learning，请思考一下这背后的原因可能是什么。
+
+你的结果应包含全部六张奖励曲线图（每个 agent 三张），并写 2−3 句话，对比 tabular Q-learning 与 function-approx Q-learning 的性能表现（例如：哪种方法达到了更高的评估奖励值、各自的提升速度与稳定性如何、三次实验的一致性如何等），同时探讨造成这些差异的可能原因。
+
+此外，你还可以运行 `dnnlpy-cs221-a4-eval.exe --agent tabular` 和 `--agent function-approx`，观察分别在离散和连续 MDP 环境下训练出的 agent。你可以通过 `--help` 查看完整参数说明。
+:::
+
+实验统一设置 `num_trials=3`，每次训练 1000 个 episode，每次评估 500 个 episode。固定随机数种子 `seed=42`，训练曲线为蓝色，评估曲线为绿色。
+
+训练 agent 的命令如下：
+
+```bash
+dnnlpy-cs221-a4-train.exe --agent tabular --seed 42
+dnnlpy-cs221-a4-train.exe --agent function-approx --seed 42 --no-normalized
+```
+
+评估 agent 的命令如下：
+
+```bash
+dnnlpy-cs221-a4-eval.exe --agent tabular --seed 42
+dnnlpy-cs221-a4-eval.exe --agent function-approx --seed 42 --no-normalized
+```
+
+注意，原始作业题中的余弦特征存在一个特征冲突问题。由于余弦函数是偶函数，在当前特征构造方式下，有：
+
+$$
+\phi(p, v) = \phi(-p, -v)
+$$
+
+这意味着，两个物理状态不同的状态会被映射到完全相同的特征表示，因此模型无法为它们在相同动作下估计出不同的 Q 值。这种特征冲突是模型的一个局限性，可能会导致 function-approx Q-learning 在某些情况下表现不佳。
+
+Tabular Q-learning 的结果如下：
+
+![图 4.d.(i) Tabular Q-learning](figures/tabular_0.svg)
+
+Function-approx Q-learning 的结果如下：
+
+![图 4.d.(ii) Function-approx Q-learning](figures/function_approx_0_fourier_raw.svg)
+
+Tabular Q-learning 的三次训练曲线都在前 300 个 episode 持续上升，最后 100 个 episode 的平均奖励约为 −234、−194 和 −197，评估均值分别为 −222.6、−177.1 和 −172.7。Function-approx Q-learning 也在训练初期有所提升，但其中两次随后明显回落，三次评估均值分别为 −377.4、−602.4 和 −641.1，均低于相同 seed 下的 tabular 方法。一个可能的原因是余弦特征提取器会把不同状态映射成相近的特征，而且更新共享权重时会同时改变多个状态的 Q 值，先前学到的动作排序可能因此被打乱。
+
+::: {.callout-warning}
+# Problem 4.e (2 pts)
+
+尽管在当前问题上表现较差，为什么 function-approx 方法在某些其他环境中却能优于 tabular 方法呢？请考虑以下几种情况：探索阶段有限、状态空间维度极高且难以探索，或者存在存储空间限制。
+:::
+
+Function-approx 可以通过共享参数在相似状态间实现泛化，而 tabular 必须针对每个（状态，动作）对分别进行学习。在探索受限或状态空间维度较高的情况下，function-approx 能够估算此前未见过的状态所对应的 Q 值，从而提升学习的样本效率。此外，由于 function-approx 存储的是一组紧凑的参数，而非为每一个（状态，动作）对分别存储 Q 值，因此它所需的内存空间通常远少于 tabular。
+
+## Problem 5: Safe Exploration
+
+目前，我们已经了解了强化学习中用于获取 $(s,a)$ 相关信息的不同状态探索策略。我们之前采用的是 $\epsilon$-greedy 探索策略，它在 exploitation（选择能使 $Q^*(s, a)$ 最大化的动作 $a$）与 exploration（随机选择动作 $a$）之间取得了平衡。
+
+$$
+\pi_{\epsilon\text{-greedy}}(s) = 
+\begin{cases}
+    \arg\max_{a \in \mathcal{A}(s)} Q^*(s, a) & \text{probability } 1-\epsilon \\
+    \text{random from } \mathcal{A}(s) & \text{probability } \epsilon
+\end{cases}
+$$
+
+在现实场景中，若安全性至关重要，则可能需要在状态探索阶段设置相应的约束条件。例如，与人类交互的机器人系统在进行状态探索时，绝不能对人类造成伤害。因此，安全探索（safe exploration）在人工智能安全及人机交互领域是一个至关重要的研究课题 [@ray2019SafeRL]。关于安全探索的更多内容，可以参考本课程往期版本中有关伦理议题的资料。
+
+约束强化学习（constrained RL）是实现安全探索的一种途径。作为强化学习的一个子领域，约束强化学习侧重于在遵循预设约束的前提下优化智能体的策略，从而确保在训练和执行过程中避免出现某些不安全的行为。
+
+假设在 MountainCar 问题中，如果车辆速度超过一定限度，便会对驾驶员造成危害。约束强化学习的一种简单实现方式是：限制智能体在每一步可采取的动作集合。我们可以利用这种方法来限制智能体所能探索的状态空间，从而防止其达到不安全的速度。
+
+::: {.callout-warning}
+# Problem 5.a (2 pts)
+
+你在之前的问题中所使用的 MountainCar 环境已经包含了一个速度约束，即 `self.max_speed`。请阅读 Gym 中 MountainCar 环境的[实现代码](https://github.com/Farama-Foundation/Gymnasium/blob/v1.4.0/gymnasium/envs/classic_control/mountain_car.py#L111)，并解释 `self.max_speed` 是如何被使用的。
+:::
+
+环境会先根据动作和坡度计算新速度，再用 `max_speed` 将其裁剪到 $[-\text{max\_speed},\text{max\_speed}]$ 的范围内。当小车到达左边界时还会把向左的速度置零。
+
+::: {.callout-warning}
+# Problem 5.b (1 pt)
+
+通过执行 `dnnlpy-cs221-a4-train.exe --agent function-approx --max_speed=1e5`，这将在不施加 `max_speed` 约束的情况下运行 function-approx Q-learning。我们将 `max_speed` 从原始值 0.07 修改为一个非常大的浮点数，以此近似于完全移除该约束。忽略掉奖励在量级上的差异（因为奖励会随 `max_speed` 的变化而按比例缩放），你会发现，在无约束条件下运行 MDP，并不会真正改变所学策略的行为表现。请用 1−2 句话解释为何会出现这种情况。
+:::
+
+训练 agent 的代码如下：
+
+```bash
+dnnlpy-cs221-a4-train.exe --agent function-approx --max-speed=1e5 --no-normalized
+```
+
+得到结果如下：
+
+![图 5.b Function-approx Q-learning (max_speed)](figures/function_approx_0_fourier_raw_max_speed.svg)
+
+可以看到，移除速度约束后，小车依然能学到与原始约束下相似的策略。因为在原始 MountainCar 环境中，最优策略本身并不需要超过原始速度约束（0.07），因此即使移除了约束，新的策略至少和原来的策略一样好，自然不会改变所学策略的行为表现。也就是说，解除限速不等于提高小车动力，而原来的限速本身也没有明显妨碍小车完成任务。
+
+::: {.callout-note}
+请务必启用 `--no-normalized` 参数。过大的速度会导致归一化的特征集中于 0，造成训练崩溃。
+:::
+
+::: {.callout-warning}
+# Problem 5.d (2 pts)
+
+到目前为止，我们已经探讨了如何通过 constrained RL 来实现安全探索，例如在 MountainCar 环境中限制最大速度或限定动作空间。这些理念在现实世界中同样至关重要；在现实场景中，agent 通过试错进行学习，而这种过程往往会直接影响到真实的人类。
+
+设想有一家公司正在利用强化学习开发自动驾驶汽车，并计划在居民区的公共道路上对其进行训练。这些环境中存在行人、其他车辆以及交通信号灯，而车辆搭载的传感器（如摄像头）能够识别这些要素。
+
+1. 一位工程师建议：在保留 $\epsilon$-greedy 探索策略的同时，每当车辆与行人的距离进入 2 米范围内时，就给予一个巨大的负向奖励。请解释为什么这种方法无法确保车辆在探索过程中对行人是安全的。
+
+2. 作为替代方案，请针对车辆在各状态下可采取的动作集合设定约束（类似于 5c 中提到的速度约束）。接着，结合你在 5c 中的发现，描述一种在真实道路上可能出现的情境。在这种情境下，即便施加了上述约束，仍无法保障行人的安全。并由此探讨这类约束应当如何设计。
+:::
+
+1. 在 $\epsilon$-greedy 策略下，无论负奖励有多大，agent 仍有非零概率选择不安全的动作。此外，由于惩罚是在车辆进入不安全状态后才会产生，因此它无法在探索过程中阻止危险行为。
+
+2. 我们可以在各状态下通过设定限速以及在行人靠近时禁止加速，来限制车辆可采取的动作。然而，即便车辆满足了这些约束条件，行人仍可能突然从停放的车辆后方出现，导致车辆没有足够的时间和距离来停车。因此，安全约束不仅应考虑当前状态，还应纳入未来可能的状态转移、制动距离以及环境的不确定性。
+
+## Problem 6: Policy Gradient
+
+在第 3 题中，我们估计了 MDP；在第 4 题和第 5 题中，我们估计了 Q 值。在本题中，我们将直接估计策略，采用 [Policy Gradient](https://stanford-cs221.github.io/lectures/?trace=policy_gradient) 课程中介绍的 REINFORCE 算法 [@williams1992REINFORCE]。我们将为 MountainCar 问题训练一个策略，探讨为何需要引入基线（baseline），加入自举（bootstrapping）机制，并将结果与​​你之前实现的 Q-learning agent 进行对比。
+
+我们的策略是基于 4b 中傅里叶特征的线性 softmax 函数。给定特征 $\phi(s)\in\mathbb{R}^d$ 以及一个 $d\times 3$ 的矩阵 $\theta$（每一列对应一个动作），其 logits 定义为：
+
+$$
+z = \theta^\top \phi(s)
+$$
+
+策略定义为：
+
+$$
+\pi_\theta(a \mid s) = \frac{e^{z_a}}{\sum_{a'} e^{z_{a'}}}
+$$
+
+正如课程中所述，一次完整轨迹（即一个 episode）$\tau$ 的 utility $U$ 定义为：
+
+$$
+U(\tau) = \sum_{t=1}^n \gamma^{t-1} r_t
+$$
+
+在每次轨迹采样后，带有基线 $b$ 的 REINFORCE 算法会根据课程中给出的目标函数 $J(\theta,\tau)$ 执行一步梯度上升：
+
+$$
+J(\theta,\tau) = \sum_{t=1}^n (U(\tau) - b)\log\pi_\theta(a_t \mid s_{t-1})
+$$
+
+::: {.callout-warning}
+# Problem 6.a (2 pts)
+
+在对策略进行梯度上升之前，我们需要 $\log\pi_{\theta}(a\mid s)$ 关于 $\theta$ 的梯度。请推导 softmax 策略的梯度。你的答案应该是一个 $d\times 3$ 矩阵。
+:::
+
+假设状态特征为：
+
+$$
+\phi(s) \in \mathbb R^{d}, \qquad \theta \in \mathbb R^{d\times 3}
+$$
+
+首先，计算 logits：
+
+$$
+z = \theta^\top \phi(s) \in \mathbb R^3
+$$
+
+然后通过 softmax 得到动作概率：
+
+$$
+\pi_\theta(a \mid s) = \frac{e^{z_a}}{\sum_j e^{z_j}}
+$$
+
+取对数后得到：
+
+$$
+\log\pi_\theta(a \mid s) = z_a - \log\sum_j e^{z_j}
+$$
+
+对第 $j$ 个 logit 求导：
+
+$$
+\frac{\partial\log\pi_\theta(a \mid s)}{\partial z_j}
+= \mathbf 1_{\{j=a\}} - \pi_\theta(j \mid s)
+$$
+
+又因为：
+
+$$
+\frac{\partial z_j}{\partial\theta_{ij}} = \phi_i(s)
+$$
+
+逐元素应用链式法则得到：
+
+$$
+\nabla_\theta\log\pi_\theta(a\mid s)
+= \phi(s)\bigl(I_a-\pi_\theta(s)\bigr)^\top
+$$
+
+这个外积的形状正是 $d\times 3$。它会提高被采样动作的 logit，同时按当前概率降低其他动作的 logit。实际更新方向还取决于后面乘的 utility 权重。
+
+::: {.callout-warning}
+### Problem 6.b (3 pts)
+
+让我们在 MountainCar 问题的一个简化版本上尝试使用 REINFORCE 算法。采用 softmax 策略，并设定特征为 $\phi(s)=1$。此时参数 $\theta$ 为：
+
+$$
+(\theta_0, \theta_1, \theta_2)
+$$
+
+其中每个分量对应一个动作（向左加速、不加速、向右加速）的 logit。
+
+策略函数为：
+
+$$
+\pi_\theta(a) = \frac{e^{\theta_a}}{e^{\theta_0} + e^{\theta_1} + e^{\theta_2}}
+$$
+
+每个 episode 仅包含单一步骤：向左加速的奖励为 −3，不加速的奖励为 −2，向右加速的奖励为 −1。初始参数设为 $\theta=(0, 0, 0)$，假设小车采取了向右加速这一最优动作。
+
+1. 在没有基线（即 $b=0$）的情况下，计算参数 $\theta$ 的更新量 $\eta \nabla_\theta J(\theta,\tau)$（其中 $\eta > 0$ 为步长）。下一次小车向右加速的概率是增加了还是减少了？
+
+2. 现在，引入基线 $b=-2$（即当前策略下的期望奖励）来计算更新量。此时，小车向右加速的概率是增加了还是减少了？为什么引入基线会改变这一结果？
+:::
+
+带 baseline 的 REINFORCE 更新公式为：
+
+$$
+\theta \leftarrow \theta + 
+\eta\Bigl(G_t - b(s_t)\Bigr)\nabla_\theta\log\pi_\theta(a_t \mid s_t)
+$$
+
+由于这里每个 episode 只有一步，根据 $G_t$ 的公式：
+
+$$
+G_t = \sum_{k=t}^{T-1} \gamma^{k-t} R_{k+1}
+$$
+
+可以得到 $G_0 = R_1 = -1$。
+
+初始情况下，每个动作的概率为：
+
+$$
+\pi_\theta(0) = \pi_\theta(1) = \pi_\theta(2) = \frac{1}{3}
+$$
+
+代入 6.a 中的梯度公式：
+
+$$
+\nabla_\theta\log\pi_\theta(a=2) = \phi(s)\Bigl(I_2 - \pi_\theta(s)\Bigr)^\top
+= \left(-\frac{1}{3}, -\frac{1}{3}, \frac{2}{3} \right)^\top
+$$
+
+当 $b=0$ 时，更新量为：
+
+$$
+\Delta\theta = \eta\left(\frac{1}{3}, \frac{1}{3}, -\frac{2}{3} \right)^\top
+$$
+
+当 $b=-2$ 时，更新量为：
+
+$$
+\Delta\theta = \eta\left(-\frac{1}{3}, -\frac{1}{3}, \frac{2}{3} \right)^\top
+$$
+
+所以，当 $b=0$ 时，下一次向右加速的概率会减少；而当 $b=-2$ 时，下一次向右加速的概率会增加。没有 baseline 时，负回报会在下一步降低被采样动作的概率，即使它是最佳动作。引入 baseline 后，动作的回报将相对于期望回报进行评估，从而产生一定的正向优势，使向右加速的概率提高。
+
+::: {.callout-warning}
+### Problem 6.c (7 pts)
+
+请在 `PolicyGradient` 类中实现 `get_action_probs()`、`get_action()`、`log_prob_grad()` 和 `update_policy()` 方法。Agent 在训练和评估阶段均根据策略 $\pi_\theta$ 进行采样，因此 `get_action()` 不涉及额外的探索机制。`log_prob_grad()` 应返回你在 6a 中的推导结果。`update_policy()` 在每次完整轨迹结束后执行，并以步长 $\eta$ 对目标函数 $J$ 进行一次梯度上升更新。对于基线，我们采用过去 $U$ 的滑动平均值：在每次更新 $\theta$ 后，执行 $b\leftarrow b+\beta(U(\tau)-b)$。在首次轨迹采样时，若 `self.baseline` 为 `None`，则在更新 $\theta$ 之前，先将 $b$ 设为当前轨迹的 $U(\tau)$。
+:::
+
+::: {.callout-tip}
+若要验证代码，请运行 `dnnlpy-cs221-a4-train.exe --agent policy-gradient`。在极少数情况下，agent 可能无法到达终点。如果出现这种情况，请重新运行该命令。如果三次试验在第 400 个 episode 时仍未见性能提升，请仔细检查 `update_policy()` 的实现。此外，你还可以运行 `dnnlpy-cs221-a4-eval.exe --agent policy-gradient` 来观察试验中 agent 的表现。
+:::
+
+需要注意，CS221 的 PolicyGradient 实现和 CS234 的实现略有不同。在 CS234 中，通常使用每个时间步的折扣回报 $G_t$ 来计算梯度，而在 CS221 中，我们使用整个轨迹的折扣回报 $U(\tau)$ 来计算梯度。也就是说，在 CS221 中，所有时间步的梯度都使用相同的 $U(\tau)$ 进行加权，而不是使用各自的 $G_t$。
+
+假设特征为 $\phi(s)$，参数为 $\theta$，则 softmax 公式如下：
+
+$$
+\begin{gathered}
+z = \theta^\top \phi(s) \\
+\pi_\theta(a \mid s) = \frac{e^{z_a}}{\sum_{a'} e^{z_{a'}}}
+\end{gathered}
+$$
+
+`get_action_probs()` 方法返回一个形状为 `(num_actions,)` 的 NumPy 数组，表示在给定状态下每个动作的概率。对应的 Python 代码如下：
+
+```{.python filename="policy_gradient.py"}
+def get_action_probs(self, state: StateT) -> Array1D:
+    """Compute action probabilities using softmax policy.
+
+    Args:
+        state (StateT): The current environment state.
+
+    Returns:
+        Action probabilities of shape ``(num_actions,)``.
+    """
+    phi = self.feature_extractor(state)
+    probs = softmax(phi @ self.theta)
+    return probs
+```
+
+`get_action()` 方法根据策略 $\pi_\theta$ 采样一个动作。对应的 Python 代码如下：
+
+```{.python filename="policy_gradient.py"}
+@override
+def get_action(self, state: StateT, explore: bool = True) -> ActionT:
+    """Sample an action from the current policy given a state.
+
+    Args:
+        state (StateT): The current environment state.
+        explore (bool, optional): Unused. Defaults to ``True``.
+
+    Returns:
+        ActionT: The sampled action from :attr:`self.actions`.
+    """
+    probs = self.get_action_probs(state)
+    actions = np.array(self.actions)
+    return self.rng.choice(actions, p=probs)
+```
+
+`log_prob_grad()` 方法返回 $\theta$ 的对数梯度。根据 6.a 的推导结果：
+
+$$
+\nabla_\theta\log\pi_\theta(a \mid s)
+= \phi(s)\bigl(I_a - \pi_\theta(s)\bigr)^\top
+$$
+
+对应的 Python 代码如下：
+
+```{.python filename="policy_gradient.py"}
+def log_prob_grad(self, state: StateT, action: ActionT) -> Array2D:
+    r"""Compute the gradient of :math:`\log\pi_\theta(a \mid s)`.
+
+    Args:
+        state (StateT): Current environment state.
+        action (int): Selected action.
+
+    Returns:
+        np.ndarray: Gradient with shape ``(feature_dim, num_actions)``.
+    """
+    phi = self.feature_extractor(state)
+    probs = self.get_action_probs(state)
+
+    # Gradient for all actions
+    grad = -np.outer(phi, probs)
+
+    # Add features for the selected action
+    idx = self.actions.index(action)
+    grad[:, idx] += phi
+
+    return grad
+```
+
+最后是 `update_policy()` 方法。它在每次完整轨迹采样后执行，并以步长 $\eta$ 对目标函数 $J$ 进行一次梯度上升更新。与 CS234 的 **reward-to-go** 方法不同，CS221 使用 **full-return** 方法。
+
+Utility $U(\tau)$ 的计算方式如下：
+
+$$
+U(\tau) = \sum_{t=0}^{T-1} \gamma^t R_{t+1}
+$$
+
+首次更新 baseline 时，由于 `self.baseline` 为 `None`，我们将其设置为当前轨迹的 $U(\tau)$。之后，我们使用滑动平均来更新：
+
+$$
+b \leftarrow b + \beta\Bigl(U(\tau) - b\Bigr)
+$$
+
+其中，$\beta$ 是 baseline 每次更新的步长。
+
+梯度更新方法与 6.a 中的推导结果一致：
+
+$$
+\theta \leftarrow \theta + \eta \sum_{t=0}^{T-1} \Bigl(U(\tau) - b\Bigr)
+\nabla_\theta \log\pi_\theta(a_t \mid s_t)
+$$
+
+对应的 Python 代码如下：
+
+```{.python filename="policy_gradient.py"}
+def update_policy(self) -> None:
+    """Update the policy using transitions collected in the rollout."""
+    # 1. Compute the discounted return of the entire rollout
+    U = 0.0
+    for T in reversed(self.rollout):
+        U = T.reward + self.discount * U
+
+    # 2. Initialize baseline on the first rollout
+    if self.baseline is None:
+        self.baseline = U
+
+    # 3. Compute advantage using the old baseline
+    self.advantage = U - self.baseline
+
+    # 4. Compute the policy gradient
+    grad = np.zeros_like(self.theta)
+    for T in self.rollout:
+        log_grad = self.log_prob_grad(T.state, T.action)
+        grad += (U - self.baseline) * log_grad
+
+    # 5. Update policy parameters
+    self.theta += self.step_size * grad
+
+    # 6. Update baseline
+    self.baseline += self.baseline_step_size * (U - self.baseline)
+```
+
+::: {.callout-warning}
+### Problem 6.e (2 pts)
+
+运行 `dnnlpy-cs221-a4-train.exe --agent policy-gradient --eval-mode greedy`。该命令会训练三个 agent，并分别通过两种方式对每个 agent 进行评估：一种是像训练阶段那样从策略 $\pi_\theta$ 中采样（绿色曲线），另一种是始终选择概率最高的动作（橙色曲线）。你应该会发现，在三次实验中，至少有两次实验里 greedy 评估方法（即始终选择概率最高的动作）的表现更差，甚至会出现某些 episode 因达到 1000 步的时间上限而提前结束（即未能到达目标旗帜）的情况。为什么始终选择概率最高的动作反而比采样表现更差呢？
+:::
+
+实验统一设置 `num_trials=3`，每次训练 1000 个 episode，每次评估 500 个 episode。固定随机数种子 `seed=42`，训练曲线为蓝色，采样评估曲线为绿色，贪心评估曲线为橙色。
+
+训练 agent 的命令如下：
+
+```bash
+dnnlpy-cs221-a4-train.exe --agent policy-gradient --seed 42 --eval-mode sample
+dnnlpy-cs221-a4-train.exe --agent policy-gradient --seed 42 --eval-mode greedy
+```
+
+取其中一张图像作为示例，展示训练奖励和评估奖励随 episode 的变化情况：
+
+![图 6.e Policy Gradient (Greedy)](figures/policy_gradient_0_fourier_norm_greedy.svg)
+
+同一次训练中，CLI 分别输出两种评估的 500 个 episode 平均折扣奖励：
+
+| seed | sampling  |  greedy   |
+| :--: | :-------: | :-------: |
+|  42  | −174.2703 | −255.4234 |
+|  43  | −183.8637 | −292.4198 |
+|  44  | −173.0683 | −282.1146 |
+
+三个种子下，采样评估的平均折扣奖励都更高。贪心评估中，三个 seed 各有 105、135 和 134 个 episode（每组共 500 个）在达到 1000 步上限时仍未到达终点。
+
+REINFORCE 优化的是按 $\pi_\theta$ 采样整条轨迹时的期望折扣回报。把每个状态下概率最高的动作固定下来，会改变小车随后经过的状态以及整条轨迹的回报。在 MountainCar 中，小车需要先往反方向摆动以积累动量，再转向冲坡。若贪心策略总在相似的位置和速度下做出同样的动作，小车可能在谷底附近反复摆动，始终达不到冲坡所需的速度。按策略分布采样时，概率较低的动作仍有机会被选中，从而改变加速或转向的时机，让小车摆脱这种循环。
+
+::: {.callout-warning}
+### Problem 6.f (2 pts)
+
+自举（bootstrapping）是本讲介绍的最后一种改进方法。它将目标函数 $J$ 中的 $U(\tau)-b$ 替换为 $Q(s_{t-1},a_t)-b(s_{t-1})$，使得每个时间步的值各不相同。我们利用 $V^\pi(s)$（即在状态 $s$ 下遵循策略 $\pi_\theta$ 时，预期 $U$ 的估计值）来近似这两项。令：
+
+$$
+Q(s_{t-1}, a_t) \approx r_t + \gamma V^\pi(s_t)
+$$
+
+并令：
+
+$$
+b(s_{t-1}) = V^\pi(s_{t-1})
+$$
+
+因此，$J$ 变为：
+
+$$
+J(\theta, \tau) =
+\sum_{t=1}^n \log \pi_\theta(a_t \mid s_{t-1})
+(r_t + \gamma V^\pi(s_t) - V^\pi(s_{t-1}))
+$$
+
+若车辆在第 $t$ 步到达终点，则令 $V^\pi(s_t) = 0$。
+
+这里的 $V^\pi$ 由 `LinearValueFunction` 实现，其更新方式与 4c 中编写的逻辑相同。代码中提供的 `step()` 函数会在每次完整轨迹采样（rollout）后对其进行更新。请在 `ActorCritic` 类中实现 `update_policy` 方法，使其针对上述目标函数 $J$ 执行一步梯度上升（步长为 $\eta$），具体方式可参考 6c。
+:::
+
+这里的 ActorCritic 与 PolicyGradient 类的区别在于，ActorCritic 使用了一个额外的 value function 来估计每个状态的价值，从而实现 bootstrapping。具体来说，ActorCritic 在更新策略时，会使用当前状态的价值估计来计算优势（advantage），并利用这个优势来调整策略参数。
+
+与 CS234 中的实现不同，CS221 在完成整个 rollout 后，才利用收集到的轨迹数据更新 Actor 和 Critic 的参数。由于 TD(0) 采用单步 bootstrapping，无需等待完整轨迹即可计算 TD error，因此 Actor 和 Critic 也可以在每个时间步进行在线更新。本文沿用 CS221 的实现方式，即在整个 rollout 结束后统一进行参数更新。
+
+Actor 使用每个时间步的 TD error 来估计 advantage：
+
+$$
+\delta_t = R_{t+1} + \gamma V_w(s_{t+1}) - V_w(s_t)
+$$
+
+得到 advantage 后，采用 policy gradient 方法更新策略参数 $\theta$，并在整个 rollout 结束后累积各时间步的梯度，统一更新参数：
+
+$$
+\theta \leftarrow \theta + \eta \sum_{t=0}^{T-1}
+\delta_t \nabla_\theta \log\pi_\theta(a_t \mid s_t)
+$$
+
+Critic 采用 TD(0) 方法更新价值函数参数 $w$，通过最小化价值函数预测值与 TD target 之间的均方误差（MSE）来学习状态价值。
+
+定义 TD target 为：
+
+$$
+y_t = R_{t+1} + \gamma V_w(s_{t+1})
+$$
+
+则 TD error 可以表示为：
+
+$$
+\delta_t = y_t - V_w(s_t)
+$$
+
+Full-episode 的 TD(0) 更新公式为：
+
+$$
+w \leftarrow w + \alpha\sum_{t=0}^{T-1} \delta_t \nabla_w V_w(s_t)
+$$
+
+对应的 MSE loss 为：
+
+$$
+\mathcal L_{\text{critic}}(w) = \frac{1}{2T} \sum_{t=0}^{T-1} \delta_t^2
+$$
+
+其中，$1/T$ 可以吸收到学习率中。
+
+Critic 在计算梯度时，$y_t$ 被视为常数，不参与反向传播，尽管它也是通过 $V_w$ 计算得到的。这就是为什么 TD(0) 也被称为半梯度方法（semi-gradient method）。
+
+对应的 Python 代码如下：
+
+```{.python filename="actor_critic.py"}
+@override
+def update_policy(self) -> None:
+    """Update the actor using bootstrapped TD(0) advantages."""
+    advantages: list[float] = []
+    grad = np.zeros_like(self.theta)
+
+    for T in self.rollout:
+        if T.terminated:
+            next_value = 0.0
+        else:
+            next_value = self.value_function.get_v(T.next_state)
+
+        advantage = (
+            T.reward
+            + self.discount * next_value
+            - self.value_function.get_v(T.state)
+        )
+        advantages.append(advantage)
+        grad += advantage * self.log_prob_grad(T.state, T.action)
+
+    self.advantage = float(np.mean(advantages))
+    self.theta += self.step_size * grad
+```
+
+::: {.callout-warning}
+### Problem 6.g (3 pts)
+
+运行 `dnnlpy-cs221-a4-train.exe --agent all`（此过程需耗时几分钟）。对于每次试验，程序会基于相同的 seed，训练本节中所有的 agent，并将它们的训练曲线绘制在一起。你应该会观察到，其他几种算法开始提升性能的时间点要早于 REINFORCE。在训练初期，几乎每个 episode 都会因达到时间步上限而结束。基于 bootstrapping 的 Actor-Critic 算法在动作采样方式上与 REINFORCE 相同，唯一的区别在于目标函数 $J$。为什么基于 bootstrapping 的 agent 能比 REINFORCE 更早开始提升性能？
+:::
+
+实验统一设置 `num_trials=3`，每次训练 1000 个 episode，每次评估 500 个 episode。固定随机数种子 `seed=42`，训练曲线为蓝色，采样评估曲线为绿色。注意，这里我们统一使用 `--normalized`，启用归一化特征，因此 function-approx 方法在这张图里的表现和 tabular 方法相当。
+
+训练 agent 的命令如下：
+
+```bash
+dnnlpy-cs221-a4-train.exe --agent all --seed 42
+```
+
+得到的训练曲线如下：
+
+![图 6.g 所有 agent 的训练曲线](figures/training_curves_0.svg)
+
+假设这是一个每走一步就获得 −1 reward 的任务，agent 需要尽快到达目标。训练初期，由于 policy 接近随机，几乎所有 episode 都达到最大时间步数才结束。假设最大时间步为 1000，且 $\gamma=1$。那么 REINFORCE 观察到的 return 基本都是 $G_0=-1000$，即使不同 episode 中的 action 有好有坏，最终的 return 也几乎一样。而对于 ActorCritic，只要 Critic 已经学习到了有意义的价值差异，ActorCritic 就可以增加 action A 的概率，降低 action B 的概率，而不必等待一次完整的成功轨迹。因此，ActorCritic 通常能够更快地学习到有用的策略，从而在训练初期就开始提升性能。
