@@ -1297,24 +1297,30 @@ $$
 
 这里的 ActorCritic 与 PolicyGradient 类的区别在于，ActorCritic 使用了一个额外的 value function 来估计每个状态的价值，从而实现 bootstrapping。具体来说，ActorCritic 在更新策略时，会使用当前状态的价值估计来计算优势（advantage），并利用这个优势来调整策略参数。
 
-与 CS234 中的实现不同，CS221 在完成整个 rollout 后，才利用收集到的轨迹数据更新 Actor 和 Critic 的参数。由于 TD(0) 采用单步 bootstrapping，无需等待完整轨迹即可计算 TD error，因此 Actor 和 Critic 也可以在每个时间步进行在线更新。本文沿用 CS221 的实现方式，即在整个 rollout 结束后统一进行参数更新。与 PolicyGradient 一致，我们使用整个 rollout 的折扣回报 $U(\tau)$，而不是使用每个时间步的折扣回报 $G_t$。
+与 CS234 中的实现不同，CS221 在完成整个 rollout 后，才利用收集到的轨迹数据更新 Actor 和 Critic 的参数。由于 TD(0) 采用单步 bootstrapping，无需等待完整轨迹即可计算 TD error，因此 Actor 和 Critic 也可以在每个时间步进行在线更新。本文沿用 CS221 的实现方式，即在整个 rollout 结束后统一进行参数更新。
 
-Actor 采用 policy gradient 方法更新策略参数 $\theta$，更新方法和 6.a 中的推导结果一致：
+Actor 使用每个时间步的 TD error 来估计 advantage：
 
 $$
-\theta \leftarrow \theta + \eta \sum_{t=0}^{T-1} \Bigl(U(\tau) - b\Bigr)
-\nabla_\theta \log\pi_\theta(a_t \mid s_t)
+\delta_t = R_{t+1} + \gamma V_w(s_{t+1}) - V_w(s_t)
 $$
 
-Critic 采用 TD(0) 方法更新价值函数参数 $w$。
+得到 advantage 后，采用 policy gradient 方法更新策略参数 $\theta$，并在整个 rollout 结束后累积各时间步的梯度，统一更新参数：
 
-定义 TD Target 为：
+$$
+\theta \leftarrow \theta + \eta \sum_{t=0}^{T-1}
+\delta_t \nabla_\theta \log\pi_\theta(a_t \mid s_t)
+$$
+
+Critic 采用 TD(0) 方法更新价值函数参数 $w$，通过最小化价值函数预测值与 TD target 之间的均方误差（MSE）来学习状态价值。
+
+定义 TD target 为：
 
 $$
 y_t = R_{t+1} + \gamma V_w(s_{t+1})
 $$
 
-则 TD Error 可以表示为：
+则 TD error 可以表示为：
 
 $$
 \delta_t = y_t - V_w(s_t)
@@ -1323,15 +1329,13 @@ $$
 Full-episode 的 TD(0) 更新公式为：
 
 $$
-w \leftarrow w + \alpha\sum_{t=0}^{T-1}
-\Bigl(y_t - V_w(s_t)\Bigr) \nabla_w V_w(s_t)
+w \leftarrow w + \alpha\sum_{t=0}^{T-1} \delta_t \nabla_w V_w(s_t)
 $$
 
 对应的 MSE loss 为：
 
 $$
-\mathcal L_{\text{critic}}(w)
-=\frac{1}{2T} \sum_{t=0}^{T-1} \Bigl(y_t - V_w(s_t)\Bigr)^2
+\mathcal L_{\text{critic}}(w) = \frac{1}{2T} \sum_{t=0}^{T-1} \delta_t^2
 $$
 
 其中，$1/T$ 可以吸收到学习率中。
