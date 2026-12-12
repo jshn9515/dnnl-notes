@@ -1,0 +1,311 @@
+---
+author: jshn9515
+date: 2026-12-10
+date-modified: 2026-12-10
+open-graph:
+  title: cs336-assignment1-part1-tokenizer
+  description: "CS336 Assignment 1 Part 1: BPE Tokenizer"
+title: "CS336 Assignment 1 Part 1: BPE Tokenizer" 
+order: 1
+---
+
+在本次作业的第一部分，我们将实现并训练一个基于字节的字节对编码（Byte-Pair Encoding, BPE）分词器 [@sennrich2016BPE; @wang2020BPE]。具体而言，我们将把任意 Unicode 字符串表示为字节序列，并在该字节序列上训练我们的 BPE 分词器。随后，我们将利用该分词器将文本（字符串）编码为 tokens，以用于语言建模。
+
+## 1.1 Unicode 标准
+
+Unicode 是一种将字符映射为整数码位的文本编码标准。截至 Unicode 17.0.0 版本（于 2025 年 9 月发布），该标准定义了涵盖 172 种书写系统的 159,801 个字符。例如，字符“s”对应的码位是 115（通常记作 `U+0073`，其中 `U+` 是约定俗成的前缀，而 0073 是 115 的 16 进制表示），字符“牛”对应的码位则是 29275。在 Python 中，`ord()` 函数可以将单个 Unicode 字符转换为其对应的整数形式，`chr()` 函数可以将整数形式的 Unicode 码位转换为包含相应字符的字符串。
+
+```python
+>>> ord('牛')
+29275
+>>> chr(29275)
+'牛'
+```
+
+::: {.callout-caution}
+# Problem (unicode1): Understanding Unicode (1 pt)
+
+(a) `chr(0)` 返回的是哪个 Unicode 字符？
+(b) 该字符的 `repr()` 与其打印输出形式有何不同？
+(c) 当 `chr(0)` 出现在文本中时，会发生什么呢？
+
+不妨在 Python 解释器中尝试运行以下代码，看看结果是否符合你的预期：
+
+```python
+>>> chr(0)
+>>> print(chr(0))
+>>> 'this is a test' + chr(0) + 'string'
+>>> print('this is a test' + chr(0) + 'string')
+```
+:::
+
+代码的输出如下：
+
+```python
+>>> chr(0)
+'\x00'
+>>> print(chr(0))
+
+>>> 'this is a test' + chr(0) + 'string'
+'this is a test\x00string'
+>>> print('this is a test' + chr(0) + 'string')
+this is a teststring
+```
+
+## 1.2 Unicode 编码
+
+虽然 Unicode 标准定义了从字符到码点的映射，但直接基于 Unicode 码点来训练分词器并不切实际，因为词表会变得极其庞大（约 15 万个条目）且稀疏（许多字符非常罕见）。因此，我们转而采用 Unicode 编码，将 Unicode 字符转换为字节序列。Unicode 标准本身定义了三种编码方式：UTF-8、UTF-16 和 UTF-32；其中，UTF-8 是互联网上最主流的编码方式（超过 98% 的网页都在使用）。
+
+若要将 Unicode 字符串编码为 UTF-8，可以使用 Python 中的 `encode()` 函数。若要获取 Python 中 `bytes` 对象底层的字节值，可以对其进行迭代（例如调用 `list()`）。最后，可以使用 `decode()` 函数将 UTF-8 字节串解码为 Unicode 字符串。
+
+```python
+>>> test_string = 'hello! 你好！'
+>>> utf8_encoded = test_string.encode()
+>>> utf8_encoded
+b'hello! \xe4\xbd\xa0\xe5\xa5\xbd\xef\xbc\x81'
+>>> type(utf8_encoded)
+<class 'bytes'>
+>>> # Get the byte values for the encoded string (integers from 0 to 255).
+>>> list(utf8_encoded)
+[104, 101, 108, 108, 111, 33, 32, 228, 189, 160, 229, 165, 189, 239, 188, 129]
+>>> # One byte does not necessarily correspond to one Unicode character!
+>>> len(test_string)
+10
+>>> len(utf8_encoded)
+16
+>>> utf8_encoded.decode()
+hello! 你好！
+```
+
+通过将 Unicode 码位转换为 bytes 序列（例如采用 UTF-8 编码），我们实际上是将一系列码位（即包含 159,801 个有效值的 21 位整数）转化为了 bytes 序列（即 0 到 255 之间的整数）。这种由 256 个字节组成的词表要容易处理得多。在采用基于字节的 tokenization 方法时，我们无需担心 out-of-vocabulary 问题，因为我们知道，任何输入文本都可以表示为 0 到 255 之间的整数序列。
+
+::: {.callout-caution}
+# Problem (unicode2): Unicode Encodings (3 pts)
+
+(a) 相比于 UTF-16 或 UTF-32，为什么更倾向于基于 UTF-8 编码的字节来训练分词器（tokenizer）？对比这些编码方式针对各类输入字符串所产生的输出结果，或许会有所启发。
+(b) 请看下面这个函数，其目的是将 UTF-8 字节串解码为 Unicode 字符串。为什么该函数是错误的？请提供一个会导致结果错误的输入字节串示例。
+(c) 给出一个无法解码为任何 Unicode 字符的双字节序列。
+
+```python
+def decode_utf8_bytes_to_str_wrong(bytestring: bytes) -> str:
+  return ''.join([bytes([b]).decode() for b in bytestring])
+
+>>> decode_utf8_bytes_to_str_wrong('hello'.encode())
+'hello'
+```
+:::
+
+## 1.3 Subword Tokenization
+
+虽然基于字节的分词方式能够缓解基于词的分词所面临的 out-of-vocabulary 问题，但将文本切分为字节会导致输入序列变得极长。这会拖慢模型训练速度：在基于词的语言模型中，一个包含 10 个词的句子可能仅对应 10 个 token，而在基于字符（或字节）的模型中，同样的句子可能对应 50 个甚至更多的 token（具体取决于词的长度）。处理这些更长的序列，意味着模型在每一步计算中都需要消耗更多的算力。此外，在字节序列上进行语言建模也更具挑战性，因为较长的输入序列会在数据中引入长距离依赖。
+
+**子词（subword）**分词介于基于词的分词和基于字节的分词之间。值得注意的是，基于字节的分词器，其词表大小固定为 256（因为字节的取值范围是 0 到 255）。子词分词器通过扩大词表规模，实现了对输入字节序列更高效的压缩。例如，如果一个字节序列 `b'the'` 在原始训练文本中频繁出现，那么将其作为一个独立的条目加入词表，就能将原本由 3 个标记组成的序列缩减为单个标记。那么，我们该如何选择这些子词单元并将其加入词表呢？
+
+@sennrich2016BPE 等人提出使用**字节对编码（Byte-Pair Encoding, BPE）**。这是一种压缩算法，通过迭代地将出现频率最高的字节对进行替换（即“合并”），并用一个全新的、未被占用的索引来表示该组合。该算法通过向词表中添加子词标记，最大限度地压缩了输入序列——如果某个词在输入文本中出现的次数足够多，它最终就会被表示为一个单一的子词单元。
+
+通过 BPE 构建词表的子词分词器，通常被称为 BPE 分词器。在本项任务中，我们将实现一个基于字节的 BPE 分词器。该分词器的词表项由单个字节或合并后的字节序列组成。这种方法既能有效处理词表外（OOV）词汇，又能将输入序列的长度控制在合理范围内，从而兼具两方面的优势。构建 BPE 分词器词表的过程，被称为 BPE 分词器的“训练”。
+
+## 1.4 训练 BPE Tokenizer
+
+BPE 分词器的训练过程主要包含三个步骤。
+
+### 1.4.1 初始化词表
+
+分词器的词表是字节序列与整数 ID 之间的一一映射。由于我们训练的是基于字节的 BPE 分词器，因此初始词表即为所有可能字节的集合。由于字节共有 256 种可能的取值，初始词表的大小也为 256。
+
+### 1.4.2 Pre-tokenization
+
+在拥有词表后，原则上我们可以统计文本中各字节相邻出现的频率，并从出现频率最高的字节对开始进行合并。然而，这种做法的计算开销极大，因为每次执行合并操作时，都需要完整遍历一遍语料库。此外，直接在整个语料库中合并字节，可能会导致生成的 token 仅在标点符号上有所区别（例如 `dog!` 和 `dog.`）。尽管这些 token 在语义上高度相似（仅标点不同），但它们会被分配完全不同的 token ID。
+
+为了避免这一问题，我们引入了**预分词（pre-tokenization）**步骤。这可以被视为对语料库进行的一种粗粒度分词，有助于我们统计字符对出现的频率。例如，单词“text”可能作为一个 pre-token 出现过 10 次。在这种情况下，当我们统计字符“t”和“e”相邻出现的频率时，只需识别出“text”中包含一个相邻的“t”和“e”，便可直接将它们的计数增加 10，而无需重新遍历整个语料库。由于我们训练的是基于字节的 BPE 模型，每个 pre-token 都会被表示为一串 UTF-8 字节序列。
+
+@sennrich2016BPE 等人提出的原始 BPE 实现方式，通过简单的空白字符切分（即 `s.split(' ')`）来进行预分词。这种方法在基于 SentencePiece 的分词器中依然存在（例如 Llama 1 和 Llama 2 的分词器）。然而，大多数现代分词器都采用基于正则表达式的预分词机制，这一做法源自 GPT-2 [@radford2019GPT2]。
+
+我们将使用从 [TikToken](https://github.com/openai/tiktoken/blob/main/tiktoken_ext/openai_public.py) 获取的比原始正则表达式稍微美观一些的形式：
+
+```python
+>>> pat = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
+```
+
+利用此 pre-tokener 以交互方式对文本进行切分，或许有助于更好地了解其运行表现：
+
+```python
+>>> # requires `regex` package
+>>> import regex as re
+>>> re.findall(pat, "Some text that I'll pre-tokenize.")
+['Some', ' text', ' that', ' I', "'ll", ' pre', '-', 'tokenize', '.']
+```
+
+不过，在代码中使用时，应采用 `re.finditer`，这样在构建 pre-tokens 到其出现次数的映射关系时，就无需将这些预分词存储下来，可以很大程度上节省内存开销。
+
+### 1.4.3 计算 BPE Merges
+
+既然我们已经将输入文本转换为 pre-tokens，并将每个 pre-token 表示为 UTF-8 字节序列，那么我们就可以计算 BPE 合并操作（即训练 BPE 分词器）。从宏观层面来看，BPE 算法会迭代统计每一对字节，并找出出现频率最高的那一对（记为 `(A, B)`）。随后，该高频字节对 `(A, B)` 的每一次出现都会被合并，被替换为一个新的 token `AB`。这个新合并的 token 会被加入到词表中。因此，经过 BPE 训练后的最终词表大小，等于初始词表大小加上训练过程中执行的 BPE 合并操作次数。为了提高 BPE 训练的效率，我们不考虑跨越 pre-token 边界的字节对。在计算合并操作时，如果多个字节对的频率相同，则优先选择在字典序中较大的那一个。例如，如果字节对 `(A, B)`、`(A, C)`、`(B, ZZ)`以及 `(BA, A)` 的频率并列最高，我们就会选择合并 `(BA, A)`：
+
+```python
+>>> max([('A', 'B'), ('A', 'C'), ('B', 'ZZ'), ('BA', 'A')])
+('BA', 'A')
+```
+
+### 1.4.4 Special Tokens
+
+在很多情况下，一些特定的字符串（例如 `<|endoftext|>`）会被用来编码 metadata（例如文档之间的边界）。在对文本进行编码时，我们通常希望将这些字符串视为**特殊标记（special tokens）**。这些 special tokens 绝不应被拆分为多个 tokens。例如，表示序列结束的字符串 `<|endoftext|>` 就应当始终作为一个单一 token（即对应一个唯一的整数 ID），这样我们就能明确何时停止语言模型的生成过程。这些 special tokens 必须被添加到词表中，从而使它们各自拥有一个固定的 token ID。
+
+@sennrich2016BPE 等人提出的算法 1 中，包含了一种效率较低的 BPE 分词器训练实现方式（其步骤基本与我们前文所述一致）。作为一项初步练习，不妨尝试实现并测试该函数，以此检验你是否真正理解了相关内容。
+
+::: {.callout-note}
+# Example (bpe_example): BPE Training Example
+
+以下是 @sennrich2016BPE 提出的一个示例。考虑一个由以下文本组成的语料库：
+
+```text
+low low low low low
+lower lower widest widest widest
+newest newest newest newest newest newest
+```
+
+词表中包含一个特殊标记 `<|endoftext|>`。
+
+**Vocabulary**
+
+我们使用特殊标记 `<|endoftext|>` 以及 256 个字节值来初始化词表。
+
+**Pre-tokenization**
+
+为了简化说明并聚焦于合并过程，示例假设预分词仅通过空白字符进行切分。在完成预分词并进行计数后，我们便得到了如下频率表：
+
+```python
+{'low': 5, 'lower': 2, 'widest': 3, 'newest': 6}
+```
+
+将其表示为 `dict[tuple[bytes, ...], int]` 这种形式会很方便，例如 `{('l','o','w'): 5, ...}`。请注意，在 Python 中，即使是单个字节，也被视为一个 `bytes` 对象。Python 中并不存在专门表示单个字节的 `byte` 类型，正如 Python 中也没有专门表示单个字符的 `char` 类型一样。
+
+**Merges**
+
+首先，我们考察每一个相邻的字节对，并统计它们所出现词汇的频率，结果如下：
+
+```python
+{
+    'lo': 7,
+    'ow': 7,
+    'we': 8,
+    'er': 2,
+    'wi': 3,
+    'id': 3,
+    'de': 3,
+    'es': 9,
+    'st': 9,
+    'ne': 6,
+    'ew': 6,
+}
+```
+
+由于字节对 `('e','s')` 和 `('s','t')` 的频率相同，我们选择在字典序中靠后的那一个，即 `('s','t')`。接着，我们对 pre-tokens 进行合并，得到：
+
+```python
+{
+    ('l', 'o', 'w'): 5,
+    ('l', 'o', 'w', 'e', 'r'): 2,
+    ('w', 'i', 'd', 'e', 'st'): 3,
+    ('n', 'e', 'w', 'e', 'st'): 6,
+}
+```
+
+在第二轮中，我们发现 `('e','st')` 是出现频率最高的组合（计数为 9），将其合并后得到：
+
+```python
+{
+    ('l', 'o', 'w'): 5,
+    ('l', 'o', 'w', 'e', 'r'): 2,
+    ('w', 'i', 'd', 'est'): 3,
+    ('n', 'e', 'w', 'est'): 6,
+}
+```
+
+以此类推，最终得到的合并序列为：
+
+```python
+[
+    's t',
+    'e st',
+    'o w',
+    'l ow',
+    'w est',
+    'n e',
+    'ne west',
+    'w i',
+    'wi d',
+    'wid est',
+    'low e',
+    'lowe r',
+]
+```
+
+如果我们执行 6 次合并，得到的合并序列为：
+
+```python
+['s t', 'e st', 'o w', 'l ow', 'w est', 'n e']
+```
+
+此时的词表元素包括：
+
+```python
+['<|endoftext|>', ['256 BYTE CHARS'], 'st', 'est', 'ow', 'low', 'west', 'ne']
+```
+
+基于这套词表和合并规则，单词“newest”将被分词为 `['ne', 'west']`。
+:::
+
+## 1.5 BPE Tokenizer 训练实验
+
+让我们在 TinyStories 数据集上训练一个基于字节的 BPE 分词器。有关如何查找和下载该数据集的说明，请参阅第 1 节。在开始之前，请先浏览一下 TinyStories 数据集，以便了解其中包含的内容。
+
+<iframe
+  src="https://huggingface.co/datasets/roneneldan/TinyStories/embed/viewer/default/train"
+  frameborder="0"
+  width="100%"
+  height="560px"
+></iframe>
+
+### 1.5.1 并行 Pre-tokenization
+
+你会发现，预分词阶段往往是一个主要的瓶颈。你可以利用内置的 `concurrent.futures` 库对代码进行并行化处理，从而加快预分词的速度。具体而言，在实现并行预分词时，我们建议将语料库切分成若干数据块（chunk），并确保每个数据块的边界都位于某个特殊标记的起始处。你可以直接使用[这个链接](https://github.com/stanford-cs336/assignment1-basics/blob/main/cs336_basics/pretokenization_example.py)中提供的初始代码来确定这些数据块的边界，进而据此将任务分配给各个进程。
+
+这种分块方式始终有效，因为我们绝不希望跨越文档边界进行合并。就本次作业而言，你完全可以采用这种方式进行切分。不必担心遇到那种规模极大且不包含 `<|endoftext|>` 标记的语料库这一极端情况。
+
+### 1.5.2 在预分词前移除 Special Tokens
+
+在使用正则表达式模式进行预分词之前，应先从语料库中剔除所有 special tokens。务必根据这些特殊标记对文本进行切分，以确保在它们所界定的文本区域之间不会发生合并操作。例如，若语料库内容为 `[Doc 1] <|endoftext|> [Doc 2]`，则应以 `<|endoftext|>` 为界进行切分，并分别对 `[Doc 1]` 和 `[Doc 2]` 进行预分词，从而防止跨文档边界发生合并。也就是说，special tokens 在训练过程中构成了严格的分割边界，但它们本身不应参与合并计数。测试用例 `test_train_bpe_special_tokens` 将对此进行验证。
+
+### 1.5.3 优化 Merging Step
+
+在上述简化示例中，BPE 训练的原始实现方式效率较低，因为每次合并操作都需要遍历所有字节对，以找出出现频率最高的那一对。然而，在每次合并之后，只有那些与被合并字节对存在重叠的字节对，其计数才会发生变化。因此，通过对所有字节对的计数建立索引并进行增量更新，而非每次都显式遍历所有字节对来重新统计频率，可以有效提升 BPE 的训练速度。这种缓存机制能够带来显著的提速效果。不过需要指出的是，在 Python 中，BPE 训练过程中的合并环节无法进行并行化处理。
+
+::: {.callout-tip}
+# Low-Resource Tip: Profiling
+
+你应该使用 Python 自带的 `profiling.sampling` 性能分析工具来找出实现中的瓶颈，并重点对这些瓶颈进行优化。请注意，这一工具需要 Python 3.15 或更高版本。对于较低版本，请使用 `cProfile`，但这会带来很大的性能开销。详细信息见 [PEP 799](https://peps.python.org/pep-0799/)。
+:::
+
+::: {.callout-tip}
+# Low-Resource Tip: Downscaling
+
+与其直接在完整的 TinyStories 数据集上训练分词器，我们建议您先在数据的一个小子集（即 debug 数据集）上进行训练。例如，您可以改用 TinyStories 的验证集来训练分词器。该验证集包含 2.2 万份文档，而完整数据集则包含 212 万份。这体现了一种通用的开发策略：在条件允许的情况下，通过缩小规模（例如使用更小的数据集、更小的模型规模等）来加快开发进程。在确定调试数据集的大小或超参数配置时，需要仔细权衡：调试集既要足够大，以确保能够复现完整配置中存在的瓶颈（从而保证所做的优化具有通用性），又不能太大，以免运行耗时过长。
+:::
+
+::: {.callout-caution}
+# Problem (train_bpe): BPE Tokenizer Training (15 pts)
+
+编写一个函数，该函数接收一个输入文本文件的路径，并据此训练一个 byte-level BPE 分词器。你的 BPE 训练函数应至少支持以下输入参数：
+
+- `input_path`：指向包含 BPE 分词器训练数据的文本文件的路径；
+- `vocab_size`：一个正整数，用于确定最终词表的最大规模（包括初始词表，以及任何特殊标记）；
+- `special_tokens`：一组要添加到词表中的字符串。在训练过程中，将它们视为硬边界，以防止跨越这些边界进行合并；但在计算合并统计数据时，不应将它们包含在内。
+
+你的 BPE 训练函数应返回生成的词汇表和合并结果：
+
+- `vocab`：一个词表，键为 token（字符串），值为对应的 token ID（整数）；
+- `merges`：一个列表，包含按顺序执行的 BPE 合并操作。每个合并操作应表示为一个二元组 `(A, B)`，其中 `A` 和 `B` 是两个 token，它们在训练过程中被合并为一个新 token。合并操作应按创建顺序排列。
+
+若要使用我们提供的测试用例来验证你实现的 BPE 训练函数，首先需要在 `adapters.run_train_bpe` 中实现 test adapter。随后，运行 `pytest tests/test_train_bpe.py` 即可。你的实现应能通过所有测试用例。此外，你也可以选择（请注意，这可能需要投入大量时间）使用系统级编程语言，例如 C/C++（可考虑使用 `pybind11` 或 `nanobind`）或 Rust（使用 `PyO3`）来实现训练方法中的核心部分。若采取此方案，请务必明确哪些操作涉及数据拷贝，哪些操作可以直接读取 Python 内存中的数据；同时，请提供相应的构建说明，或者确保项目仅通过 `pyproject.toml` 即可完成构建。另外需要提醒的是，GPT-2 所使用的正则表达式在大多数正则引擎中支持度不佳；即便某些引擎支持，其执行效率也往往过低。因此，你可以考虑使用 [regex](https://github.com/mrabarnett/mrab-regex) 库来实现正则表达式的预分词功能。
+:::
