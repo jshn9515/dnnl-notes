@@ -1,2 +1,4 @@
 # TODO: Remove this when the Windows asyncio policy deprecation warning is resolved.
 PYTHONWARNINGS="ignore::DeprecationWarning"
+# TODO: See https://github.com/pytorch/pytorch/issues/208961.
+SYCL_UR_USE_LEVEL_ZERO_V2="1"
