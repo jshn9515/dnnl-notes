@@ -40,3 +40,8 @@ cs221:
   - changed-files:
       - any-glob-to-any-file:
           - "courses/cs221/**"
+
+cs336:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "courses/cs336/**"

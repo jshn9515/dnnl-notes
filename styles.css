@@ -59,6 +59,11 @@ pre code {
   white-space: inherit;
 }
 
+/* style for paragraphs */
+main p {
+    text-align: justify;
+}
+
 /* style for blockquotes */
 blockquote {
   margin: 1rem 0;
