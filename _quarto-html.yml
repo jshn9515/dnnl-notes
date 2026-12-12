@@ -55,6 +55,8 @@ website:
         menu: 
           - text: CS221
             href: courses/cs221/index.qmd
+          - text: CS336
+            href: courses/cs336/index.qmd
     right:
       - text: 中文
         href: zh/
@@ -68,6 +70,13 @@ website:
         - href: "courses/cs221/index.qmd"
           text: Overview
         - "courses/cs221/assignment4/assignment4.qmd"
+    - id: cs336
+      title: "CS336: Language Modeling from Scratch"
+      style: floating
+      contents:
+        - href: "courses/cs336/index.qmd"
+          text: Overview
+        - "courses/cs336/assignment1/part1-tokenizer.qmd"
     - id: zh
       style: floating
       collapse-level: 1
