@@ -44,7 +44,7 @@ quarto convert path/to/file.qmd
 All code in this repository has been tested in the following environment:
 
 - Python 3.15
-- PyTorch 2.15
+- PyTorch 2.16
 
 See `pyproject.toml` for the full list of dependencies.
 
