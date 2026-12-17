@@ -1,6 +1,6 @@
 [project]
 name = "dnnl-notes"
-version = "2026.11.01.dev0"
+version = "2026.12.01.dev0"
 keywords = [
     "deep learning",
     "computer vision",
@@ -24,7 +24,7 @@ classifiers = [
 ]
 dependencies = [
     # PyTorch ecosystem
-    "torch[opt-einsum,pyyaml]>=2.15.0,<2.16.0",
+    "torch[opt-einsum,pyyaml]>=2.16.0,<2.17.0",
     "torchaudio>=2.11.0,<2.12.0",
     "torchcodec>=1.0.0,<1.1.0",
     "torchvision[gdown]>=0.29.0,<0.30.0",
@@ -35,12 +35,12 @@ dependencies = [
     "accelerate>=1.16.0,<1.17.0",
     "datasets[torch,vision]>=5.2.0,<5.3.0",
     "diffusers[torch]>=0.43.0,<0.44.0",
-    "kernels[torch]>=0.18.0,<0.19.0",
+    "kernels[torch]>=0.19.0,<0.20.0",
     "tokenizers>=0.23.0,<0.24.0",
-    "transformers[torch,vision,kernels]>=5.23.0,<5.24.0",
+    "transformers[torch,vision,kernels]>=5.27.0,<5.28.0",
 
     # LLM
-    "openai[aiohttp,datalib]>=3.30.0,<4.0.0",
+    "openai[aiohttp,datalib]>=3.50.0,<4.0.0",
 
     # High performance kernels
     "triton>=3.9.0,<3.10.0; sys_platform == 'linux'",
@@ -62,18 +62,18 @@ dependencies = [
     "jupyterlab>=4.5.0",
 
     # Other utilities
-    "gdown>=6.3.0,<7.0.0",
-    "pyyaml==6.0.4",
+    "gdown>=7.0.0,<8.0.0",
+    "pyyaml==6.0.5",
 
     # DNNL subpackage
-    "dnnlpy[rl]>=2026.10.2"
+    "dnnlpy==2026.12.01.dev0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pre-commit>=4.7.0,<4.8.0",
     "ruff>=0.17.0,<0.18.0",
-    "ty>=1.3.0,<1.4.0",
+    "ty>=1.4.0,<1.5.0",
 ]
 
 [project.urls]
