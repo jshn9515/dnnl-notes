@@ -771,7 +771,7 @@ BPE 对文本进行编码的过程与我们训练 BPE 词汇表的过程类似�
 
 若要将一系列整数形式的 token ID 解码回原始文本，只需在词表中查找每个 ID 对应的条目（即字节序列），将它们拼接在一起，然后将这些字节解码为 Unicode 字符串即可。需要注意的是，输入的 ID 序列并不一定能映射为有效的 Unicode 字符串（因为用户可能会输入任意的整数 ID 序列）。如果输入的标记 ID 无法构成有效的 Unicode 字符串，则应将格式错误的字节替换为 Unicode 标准中定义的替换字符：`U+FFFD`。在 `bytes.decode` 方法中，`errors` 参数用于控制 Unicode 解码错误的处理方式。设置 `errors='replace'` 后，Python 会自动将格式错误的数据替换为该标记。
 
-::: {.callout-warning}
+::: {.callout-caution}
 # Problem (tokenizer): Implementing the tokenizer (15 pts)
 
 实现一个分词器（Tokenizer）类。该类需根据给定的词表（vocabulary）和合并规则列表（merges），将文本编码为整数 ID，并将整数 ID 解码回文本。此外，分词器还应支持用户提供的 special tokens（若词表中尚无这些 token，则需将其添加到词表中）。我们建议采用如下接口：
@@ -1051,7 +1051,7 @@ def decode(self, token_ids: Iterable[int]) -> str:
 
 ## 1.7 Experiments
 
-::: {.callout-warning}
+::: {.callout-caution}
 # Problem (tokenizer_experiments): Experiments with tokenizers (4 pts)
 
 (a) 从 TinyStories 和 OpenWebText 数据集中分别随机抽取 10 份文档。使用你之前训练好的 TinyStories 和 OpenWebText 分词器（词表大小分别为 10K 和 32K），将这些抽取的文档编码为整数 ID。请计算每个分词器的压缩比（bytes/token）。
