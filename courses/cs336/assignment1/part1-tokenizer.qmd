@@ -11,6 +11,11 @@ order: 1
 
 在本次作业的第一部分，我们将实现并训练一个基于字节的字节对编码（Byte-Pair Encoding, BPE）分词器 [@sennrich2016BPE; @wang2020BPE]。具体而言，我们将把任意 Unicode 字符串表示为字节序列，并在该字节序列上训练我们的 BPE 分词器。随后，我们将利用该分词器将文本（字符串）编码为 tokens，以用于语言建模。
 
+```{python}
+import IPython.display as ipy
+import pandas as pd
+```
+
 ## 1.1 Unicode 标准
 
 Unicode 是一种将字符映射为整数码位的文本编码标准。截至 Unicode 17.0.0 版本（于 2025 年 9 月发布），该标准定义了涵盖 172 种书写系统的 159,801 个字符。例如，字符“s”对应的码位是 115（通常记作 `U+0073`，其中 `U+` 是约定俗成的前缀，而 0073 是 115 的 16 进制表示），字符“牛”对应的码位则是 29275。在 Python 中，`ord()` 函数可以将单个 Unicode 字符转换为其对应的整数形式，`chr()` 函数可以将整数形式的 Unicode 码位转换为包含相应字符的字符串。
@@ -462,7 +467,7 @@ Counter({(b' ', b'l', b'o', b'w'): 4,
          (b' ', b'l', b'o', b'w', b'e', b'r'): 1})
 ```
 
-需要注意的是，GPT-2 的预分词规则通常会将单词前的空格保留在 pre-token 中，因此 `' low'` 和 `'low'` 是两个不同的 pre-token。
+需要注意的是，GPT-2 的预分词规则通常会将单词前面的空格保留在 pre-token 中，因此 `' low'` 和 `'low'` 是两个不同的 pre-token。
 
 最终得到的 `word_freq` 是一个 `Counter` 对象，键为 pre-token 内部有序的 token 序列，值为该序列在语料中的出现频率。由于 BPE 只在 pre-token 内部进行合并，而不会跨越 pre-token 的边界，因此不需要保留不同 pre-token 在原始语料中的排列顺序。后续训练只需处理不同的 token 序列及其出现频率，而不必重复遍历整个原始语料。
 
@@ -666,9 +671,40 @@ dnnlpy-cs336-a1-train-bpe -d tinystories -f
 
 BPE Tokenizer 训练过程耗时约 19 秒，使用 16 线程，峰值内存使用量约为 2.45 GiB。词表中最长的 token 为 `' accomplishment'`，长度为 15 个字节，这在 Tinystories 语料库中是合理的。
 
-接下来对训练代码进行性能分析。这里使用 Python 3.15 引入的 `profiling.sampling` 工具来进行采样式性能分析。对于 Python 3.14 或更低版本，可以使用 `cProfile` 或者 `py-spy` 等第三方库。详细信息参见 [PEP 799](https://peps.python.org/pep-0799/)。
+接下来对训练代码进行性能分析。这里使用 Python 3.15 引入的 Tachyon 来进行采样式性能分析。与追踪式性能分析不同，采样式性能分析通过定期采样程序的调用栈来估计各个函数的耗时分布，从而大幅降低了运行开销。对于 Python 3.14 或更低版本，可以使用 `cProfile` 或者 `py-spy` 等第三方库。详细信息参见 [PEP 799](https://peps.python.org/pep-0799/)。
 
-在 `py315t` 环境下运行以下命令：
+我们首先生成一个 `pstats.prof` 文件。这是一个二进制文件，就是老版本 Python 中使用 `cProfile` 会生成的文件。对于每个函数，`pstats` 文件中包含以下信息：
+
+- **nsamples**：采样次数，分为直接采样次数和累计采样次数。前者表示直接执行该函数时的采样次数，后者表示该函数出现在调用栈中的采样次数，包括执行其自身及其子函数的情况。
+- **sample%**：直接采样占比，表示直接执行该函数的采样次数占总采样次数的百分比。
+- **tottime**：自身耗时，表示执行该函数本身的估计耗时，不包括其调用的其他函数。如果一个函数的 `tottime` 很高，说明主要时间直接花在这个函数内部，例如循环、查找、对象创建或数值计算等操作。
+- **cumul%**：累计采样占比，表示该函数出现在调用栈中的采样次数占总采样次数的百分比。
+- **cumtime**：累计耗时，表示执行该函数自身及其调用的其他函数的估计总耗时。如果一个函数的 `cumtime` 很高，但 `tottime` 很低，说明它本身可能只是一个上层入口，真正耗时的操作主要发生在它调用的其他函数中。
+
+你可以使用以下命令生成 `pstats` 文件：
+
+```bash
+python -m profiling.sampling run \
+    -a --mode cpu --pstats -o pstats.prof \
+    -m dnnlpy.cli.cs336.assignment1.train_bpe \
+    -d tinystories -f
+```
+
+其中，`-a` 表示分析所有线程，`--mode cpu` 表示仅对正在 CPU 上执行的线程进行采样（排除等待及休眠时间），`--pstats` 表示以 `pstats` 格式输出分析结果，`-o pstats.prof` 指定输出文件名。完整参数说明可以查看[相关文档](https://docs.python.org/3/library/profiling.sampling.html)。
+
+运行命令，得到结果如下：
+
+``` {python}
+df = pd.read_csv('tokenizer/bpe_prof.csv')
+df.index = list(range(1, len(df) + 1))
+ipy.display(df.head(10))
+```
+
+从 profiling 结果可以看到，训练时间主要集中在 `Counter.update()` 方法上，其内部三行代码分别占据了约 89.2%、3.9% 和 1.9% 的采样时间，合计约为 95.0%。在并行预分词阶段，每个工作线程都独立维护一个局部 `Counter`，主线程需要将这些局部统计结果逐一合并到全局 `Counter` 中。这一过程是串行的，因此成为限制并行加速效果的瓶颈之一。此外，负责将 PyArrow 数据转换为 Python 对象的 `extract_batch()` 占据了约 1.4% 的采样时间。相比之下，预分词及后续 BPE 合并操作所占时间明显较少，没有明显热点。
+
+除了 `pstats` 文件，Tachyon 还支持生成火焰图（flamegraph）和热力图（heatmap），可以帮助我们直观地看到程序的性能瓶颈。火焰图中，每个矩形表示一个函数调用，矩形越长，表示程序越多时间处于这个调用栈中，矩形层级则表示函数之间的调用关系。逐行 heatmap 则可以进一步定位一个函数内部究竟是哪几行代码最耗时。
+
+对于火焰图，在 `py315t` 环境下运行以下命令：
 
 ```bash
 python -m profiling.sampling run \
@@ -677,17 +713,24 @@ python -m profiling.sampling run \
     -d tinystories -f
 ```
 
-其中，`-a` 表示分析所有线程，`--mode cpu` 表示仅对正在 CPU 上执行的线程进行采样（排除等待及休眠时间），`--flamegraph` 表示以火焰图的形式输出分析结果，`-o flamegraph.html` 指定输出文件名。完整参数说明可以查看[相关文档](https://docs.python.org/3/library/profiling.sampling.html)。
-
 得到 `flamegraph.html` 文件截图如下：
 
-![图 1.5.4.6 BPE Tokenizer 训练性能分析火焰图](result/part1-bpe-profiling.png){.lightbox}
+![图 1.5.4.6.1 BPE Tokenizer 训练性能分析火焰图](tokenizer/part1-bpe-profiling-1.png){.lightbox}
 
-可以看到，性能热点主要集中在以下两个方面：
+对于热力图，在 `py315t` 环境下运行以下命令：
 
-- 频率统计与合并：`Counter.update` 方法占据了较多的执行时间。在并行预分词阶段，每个工作线程都独立维护一个局部 `Counter`，主线程需要将这些局部统计结果逐一合并到全局 `Counter` 中。由于这一过程是串行的，因此成为限制并行加速效果的瓶颈之一。此外，BPE 合并阶段也需要频繁更新相邻 token pair 的频率。
+```bash
+python -m profiling.sampling run \
+    -a --mode cpu --heatmap -o heatmap \
+    -m dnnlpy.cli.cs336.assignment1.train_bpe \
+    -d tinystories -f
+```
 
-- 数据读取与类型转换：在迭代基于 Apache Arrow 的 Hugging Face Dataset 时，需要将 Arrow 中存储的字符串数据转换为 Python `str` 对象。这一过程涉及 Python 对象的创建及数据转换，也产生了一定的性能开销。
+得到 `heatmap` 文件夹，其中包含 `index.html` 文件。打开该文件即可查看热力图。截图如下：
+
+![图 1.5.4.6.2 BPE Tokenizer 训练性能分析热力图](tokenizer/part1-bpe-profiling-2.png){.lightbox}
+
+可以看到，火焰图和热力图都显示了 `Counter.update()` 方法是训练过程中最耗时的部分。由于该方法在合并子线程局部统计结果时是由主线程串行执行的，因此成为限制训练速度的主要瓶颈。此外，`extract_batch()` 方法也占据了较多的时间。通过这些分析，我们可以针对性能瓶颈进行优化，例如尝试减少局部统计结果的合并次数，或者使用更高效的数据结构来存储和更新 token 频率。
 
 接下来，我们将尝试在 OpenWebText 数据集上训练一个 byte-level BPE Tokenzier。和之前一样，我们建议你查看一下该数据集，以便更好地了解其内容。
 
@@ -1023,7 +1066,9 @@ def encode_batch(self, texts: Iterable[str]) -> list[list[int]]:
     return [self.encode(text) for text in texts]
 ```
 
-这部分最难的地方在于 `_encode_word` 方法。我们需要根据 BPE 合并规则对每个 pre-token 进行编码。首先，我们将 pre-token 转换为一个由单字节 `bytes` 对象组成的 tuple。随后，我们不断扫描该 tuple，查找所有相邻 token pair，并根据它们在合并规则中的优先级（rank）选择一个进行合并。这个过程会一直重复，直到无法再进行任何合并为止。最后，我们将最终的 token 序列映射为对应的整数 ID。
+在 `encode` 方法中，我们首先使用 `_split_special_tokens` 函数将输入文本拆分为若干片段，每个 special token 作为一个独立的片段。对于每个片段，如果它是一个 special token，则直接查找其对应的 token ID；否则，使用 GPT-2 的正则表达式模式将其拆分为 pre-token，并对每个 pre-token 调用 `_encode_word` 进行编码。
+
+对于 `_encode_word` 方法，我们需要根据 BPE 合并规则对每个 pre-token 进行编码。首先，我们将 pre-token 转换为一个由单字节 `bytes` 对象组成的 tuple。随后，我们不断扫描该 tuple，查找所有相邻 token pair，并根据它们在合并规则中的优先级（rank）选择一个进行合并。这个过程会一直重复，直到无法再进行任何合并为止。最后，我们将最终的 token 序列映射为对应的整数 ID。
 
 最后是 `decode` 方法的实现：
 
