@@ -60,9 +60,9 @@ pre code {
 }
 
 /* style for paragraphs */
-#quarto-document-content p,
-#quarto-document-content li {
-    text-align: justify;
+:where(#quarto-document-content) p,
+:where(#quarto-document-content) li {
+  text-align: justify;
 }
 
 /* style for blockquotes */
