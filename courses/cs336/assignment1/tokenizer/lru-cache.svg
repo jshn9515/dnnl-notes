@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" font-weight="400" viewBox="0 0 960 276" width="100%">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8190A2"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="958" height="274" rx="16" fill="#FFFFFF" stroke="#DCE3EB" stroke-width="1.3"/>
+  <text x="28" y="37" fill="#627185" font-size="18" text-anchor="start">Pre-tokens in input order
+  </text>
+  <rect x="28" y="50" width="174" height="42" rx="9" fill="#F1F4F7"/>
+  <text x="115.0" y="77.0" fill="#243244" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">low
+  </text>
+  <path d="M115 93 L115 116" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="28" y="120" width="174" height="42" rx="9" fill="#FCEBD6"/>
+  <text x="115.0" y="147.0" fill="#965C18" font-size="18" font-weight="600" text-anchor="middle">MISS
+  </text>
+  <path d="M115 163 L115 187" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="28" y="191" width="174" height="43" rx="9" fill="#E2ECFA"/>
+  <text x="115.0" y="218.5" fill="#245B9D" font-size="18" text-anchor="middle">BPE merge
+  </text>
+  <rect x="210" y="50" width="174" height="42" rx="9" fill="#F1F4F7"/>
+  <text x="297.0" y="77.0" fill="#243244" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">␠low
+  </text>
+  <path d="M297 93 L297 116" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="210" y="120" width="174" height="42" rx="9" fill="#FCEBD6"/>
+  <text x="297.0" y="147.0" fill="#965C18" font-size="18" font-weight="600" text-anchor="middle">MISS
+  </text>
+  <path d="M297 163 L297 187" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="210" y="191" width="174" height="43" rx="9" fill="#E2ECFA"/>
+  <text x="297.0" y="218.5" fill="#245B9D" font-size="18" text-anchor="middle">BPE merge
+  </text>
+  <rect x="392" y="50" width="174" height="42" rx="9" fill="#F1F4F7"/>
+  <text x="479.0" y="77.0" fill="#243244" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">␠low
+  </text>
+  <path d="M479 93 L479 116" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="392" y="120" width="174" height="42" rx="9" fill="#DDF2E7"/>
+  <text x="479.0" y="147.0" fill="#206B48" font-size="18" font-weight="600" text-anchor="middle">HIT
+  </text>
+  <path d="M479 163 L479 187" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="392" y="191" width="174" height="43" rx="9" fill="#DDF2E7"/>
+  <text x="479.0" y="218.5" fill="#206B48" font-size="18" text-anchor="middle">Reuse cached IDs
+  </text>
+  <rect x="574" y="50" width="174" height="42" rx="9" fill="#F1F4F7"/>
+  <text x="661.0" y="77.0" fill="#243244" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">␠low
+  </text>
+  <path d="M661 93 L661 116" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="574" y="120" width="174" height="42" rx="9" fill="#DDF2E7"/>
+  <text x="661.0" y="147.0" fill="#206B48" font-size="18" font-weight="600" text-anchor="middle">HIT
+  </text>
+  <path d="M661 163 L661 187" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="574" y="191" width="174" height="43" rx="9" fill="#DDF2E7"/>
+  <text x="661.0" y="218.5" fill="#206B48" font-size="18" text-anchor="middle">Reuse cached IDs
+  </text>
+  <rect x="756" y="50" width="174" height="42" rx="9" fill="#F1F4F7"/>
+  <text x="843.0" y="77.0" fill="#243244" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">␠low
+  </text>
+  <path d="M843 93 L843 116" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="756" y="120" width="174" height="42" rx="9" fill="#DDF2E7"/>
+  <text x="843.0" y="147.0" fill="#206B48" font-size="18" font-weight="600" text-anchor="middle">HIT
+  </text>
+  <path d="M843 163 L843 187" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="756" y="191" width="174" height="43" rx="9" fill="#DDF2E7"/>
+  <text x="843.0" y="218.5" fill="#206B48" font-size="18" text-anchor="middle">Reuse cached IDs
+  </text>
+  <text x="480" y="258" fill="#627185" font-size="15" text-anchor="middle">Two distinct pre-tokens are encoded once; all five results remain in the original order.
+  </text>
+</svg>

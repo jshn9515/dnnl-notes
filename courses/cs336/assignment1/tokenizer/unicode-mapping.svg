@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" font-weight="400" viewBox="0 0 960 295" width="100%">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8190A2"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="958" height="293" rx="16" fill="#FFFFFF" stroke="#DCE3EB" stroke-width="1.3"/>
+  <text x="30" y="45" fill="#627185" font-size="16" text-anchor="start">Character
+  </text>
+  <text x="30" y="113" fill="#627185" font-size="16" text-anchor="start">Unicode code point
+  </text>
+  <text x="30" y="185" fill="#627185" font-size="16" text-anchor="start">UTF-8 bytes (hex)
+  </text>
+  <rect x="206" y="18" width="164" height="47" rx="9" fill="#F1F4F7"/>
+  <text x="288.0" y="47.5" fill="#243244" font-size="18" font-weight="600" text-anchor="middle">A
+  </text>
+  <path d="M288.0 66 L288.0 84" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="206" y="88" width="164" height="44" rx="9" fill="#E2ECFA"/>
+  <text x="288.0" y="116.0" fill="#245B9D" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">U+0041
+  </text>
+  <path d="M288.0 133 L288.0 153" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="262.0" y="158" width="52" height="44" rx="9" fill="#DDF2E7"/>
+  <text x="288.0" y="186.0" fill="#206B48" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">41
+  </text>
+  <text x="288.0" y="226" fill="#627185" font-size="14" text-anchor="middle">1 byte
+  </text>
+  <rect x="390" y="18" width="258" height="47" rx="9" fill="#F1F4F7"/>
+  <text x="519.0" y="47.5" fill="#243244" font-size="18" font-weight="600" text-anchor="middle">é
+  </text>
+  <path d="M519.0 66 L519.0 84" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="390" y="88" width="258" height="44" rx="9" fill="#E2ECFA"/>
+  <text x="519.0" y="116.0" fill="#245B9D" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">U+00E9
+  </text>
+  <path d="M519.0 133 L519.0 153" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="463.5" y="158" width="52" height="44" rx="9" fill="#DDF2E7"/>
+  <text x="489.5" y="186.0" fill="#206B48" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">C3
+  </text>
+  <rect x="522.5" y="158" width="52" height="44" rx="9" fill="#DDF2E7"/>
+  <text x="548.5" y="186.0" fill="#206B48" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">A9
+  </text>
+  <text x="519.0" y="226" fill="#627185" font-size="14" text-anchor="middle">2 bytes
+  </text>
+  <rect x="668" y="18" width="262" height="47" rx="9" fill="#F1F4F7"/>
+  <text x="799.0" y="47.5" fill="#243244" font-size="18" font-weight="600" text-anchor="middle">牛
+  </text>
+  <path d="M799.0 66 L799.0 84" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="668" y="88" width="262" height="44" rx="9" fill="#E2ECFA"/>
+  <text x="799.0" y="116.0" fill="#245B9D" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">U+725B
+  </text>
+  <path d="M799.0 133 L799.0 153" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="714.0" y="158" width="52" height="44" rx="9" fill="#DDF2E7"/>
+  <text x="740.0" y="186.0" fill="#206B48" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">E7
+  </text>
+  <rect x="773.0" y="158" width="52" height="44" rx="9" fill="#DDF2E7"/>
+  <text x="799.0" y="186.0" fill="#206B48" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">89
+  </text>
+  <rect x="832.0" y="158" width="52" height="44" rx="9" fill="#DDF2E7"/>
+  <text x="858.0" y="186.0" fill="#206B48" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">9B
+  </text>
+  <text x="799.0" y="226" fill="#627185" font-size="14" text-anchor="middle">3 bytes
+  </text>
+  <rect x="205" y="245" width="725" height="34" rx="9" fill="#F1F4F7"/>
+  <text x="567" y="267" fill="#627185" font-size="15" text-anchor="middle">All UTF-8 bytes belong to the same 256-value alphabet (00-FF).
+  </text>
+</svg>

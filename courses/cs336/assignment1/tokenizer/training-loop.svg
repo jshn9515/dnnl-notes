@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" font-weight="400" viewBox="0 0 960 385" width="100%">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8190A2"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="958" height="383" rx="16" fill="#FFFFFF" stroke="#DCE3EB" stroke-width="1.3"/>
+  <rect x="30" y="20" width="285" height="56" rx="9" fill="#F1F4F7"/>
+  <text x="172.5" y="45.0" fill="#243244" font-size="18" text-anchor="middle">Corpus
+  </text>
+  <text x="172.5" y="68.0" fill="#627185" font-size="14" text-anchor="middle">Pre-tokenize and count
+  </text>
+  <rect x="337" y="20" width="285" height="56" rx="9" fill="#F1F4F7"/>
+  <text x="479.5" y="45.0" fill="#243244" font-size="18" text-anchor="middle">Initial vocabulary
+  </text>
+  <text x="479.5" y="68.0" fill="#627185" font-size="14" text-anchor="middle">256 bytes + special tokens
+  </text>
+  <rect x="645" y="20" width="285" height="56" rx="9" fill="#F1F4F7"/>
+  <text x="787.5" y="54.0" fill="#243244" font-size="18" text-anchor="middle">Empty merges list
+  </text>
+  <path d="M173 77 L173 105" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="30" y="108" width="285" height="60" rx="9" fill="#E2ECFA"/>
+  <text x="172.5" y="135.0" fill="#245B9D" font-size="18" font-weight="600" text-anchor="middle">Word frequencies
+  </text>
+  <text x="172.5" y="158.0" fill="#627185" font-size="14" text-anchor="middle">Current token sequences
+  </text>
+  <path d="M316 138 L334 138" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="337" y="108" width="285" height="60" rx="9" fill="#E2ECFA"/>
+  <text x="479.5" y="135.0" fill="#245B9D" font-size="18" font-weight="600" text-anchor="middle">Count adjacent pairs
+  </text>
+  <text x="479.5" y="158.0" fill="#627185" font-size="14" text-anchor="middle">Weighted by word frequency
+  </text>
+  <path d="M623 138 L642 138" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="645" y="108" width="285" height="60" rx="9" fill="#FCEBD6"/>
+  <text x="787.5" y="135.0" fill="#965C18" font-size="18" font-weight="600" text-anchor="middle">Can continue?
+  </text>
+  <text x="787.5" y="158.0" fill="#627185" font-size="14" text-anchor="middle">Below target and pair exists
+  </text>
+  <path d="M787 169 L787 208" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <text x="812" y="191" fill="#627185" font-size="13" text-anchor="middle">Yes
+  </text>
+  <rect x="645" y="211" width="285" height="60" rx="9" fill="#FCEBD6"/>
+  <text x="787.5" y="238.0" fill="#965C18" font-size="18" font-weight="600" text-anchor="middle">Choose best pair
+  </text>
+  <text x="787.5" y="261.0" fill="#627185" font-size="14" text-anchor="middle">Highest count, then lexicographic
+  </text>
+  <path d="M644 241 L625 241" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="337" y="211" width="285" height="60" rx="9" fill="#DDF2E7"/>
+  <text x="479.5" y="238.0" fill="#206B48" font-size="18" font-weight="600" text-anchor="middle">Append merge + token
+  </text>
+  <text x="479.5" y="261.0" fill="#627185" font-size="14" text-anchor="middle">Update vocabulary
+  </text>
+  <path d="M336 241 L317 241" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="30" y="211" width="285" height="60" rx="9" fill="#E2ECFA"/>
+  <text x="172.5" y="238.0" fill="#245B9D" font-size="18" font-weight="600" text-anchor="middle">Merge occurrences
+  </text>
+  <text x="172.5" y="261.0" fill="#627185" font-size="14" text-anchor="middle">Update word frequencies
+  </text>
+  <path d="M173 210 L173 171" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <text x="226" y="194" fill="#627185" font-size="13" text-anchor="middle">next round
+  </text>
+  <text x="630" y="92" fill="#627185" font-size="13" text-anchor="middle"/>
+  <path d="M931 138 H945 V330 H931" fill="none" stroke="#8190A2" stroke-width="1.7" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="909" y="289" fill="#627185" font-size="13" text-anchor="middle">No
+  </text>
+  <rect x="337" y="303" width="593" height="56" rx="9" fill="#F1F4F7"/>
+  <text x="633.5" y="337.0" fill="#243244" font-size="18" text-anchor="middle">Return vocabulary and ordered merges
+  </text>
+</svg>

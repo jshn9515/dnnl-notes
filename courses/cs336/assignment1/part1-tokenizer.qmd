@@ -28,6 +28,8 @@ import regex
 
 Unicode 是一种将字符映射为整数码位的文本编码标准。截至 Unicode 17.0.0 版本（于 2025 年 9 月发布），该标准定义了涵盖 172 种书写系统的 159,801 个字符。例如，字符“s”对应的码位是 115（通常记作 `U+0073`，其中 `U+` 是约定俗成的前缀，而 0073 是 115 的 16 进制表示），字符“牛”对应的码位则是 29275。在 Python 中，`ord()` 函数可以将单个 Unicode 字符转换为其对应的整数形式，`chr()` 函数可以将整数形式的 Unicode 码位转换为包含相应字符的字符串。
 
+![图 1.1 Unicode 字符与码位的映射](tokenizer/unicode-mapping.svg)
+
 ```{python}
 print('ord:', ord('牛'))
 print('chr:', chr(29275))
@@ -139,6 +141,8 @@ BPE 分词器的训练过程主要包含三个步骤。
 在拥有词表后，原则上我们可以统计文本中各字节相邻出现的频率，并从出现频率最高的字节对开始进行合并。然而，这种做法的计算开销极大，因为每次执行合并操作时，都需要完整遍历一遍语料库。此外，直接在整个语料库中合并字节，可能会导致生成的 token 仅在标点符号上有所区别（例如 `dog!` 和 `dog.`）。尽管这些 token 在语义上高度相似（仅标点不同），但它们仍然会被分配完全不同的 token ID。
 
 为了避免这一问题，我们引入了**预分词（pre-tokenization）**步骤。这可以被视为对语料库进行的一种粗粒度分词，有助于我们统计字符对出现的频率。例如，单词“text”可能作为一个 pre-token 出现过 10 次。在这种情况下，当我们统计字符“t”和“e”相邻出现的频率时，只需识别出“text”中包含一个相邻的“t”和“e”，便可直接将它们的计数增加 10，而无需重新遍历整个语料库。由于我们训练的是基于字节的 BPE 模型，每个 pre-token 都会被表示为一串 UTF-8 字节序列。
+
+![图 1.4.2 Pre-tokenization](tokenizer/pre-tokenization.svg)
 
 @sennrich2016BPE 等人提出的原始 BPE 实现方式，通过简单的空白字符切分（即 `s.split(' ')`）来进行预分词。这种方法在基于 SentencePiece 的分词器中依然存在（例如 Llama 1 和 Llama 2 的分词器）。然而，大多数现代分词器都采用基于正则表达式的预分词机制，这一做法源自 GPT-2 [@radford2019GPT2]。
 
@@ -286,7 +290,7 @@ newest newest newest newest newest newest
 
 ### 1.5.1 并行 Pre-tokenization
 
-你会发现，预分词阶段往往是一个主要的瓶颈。你可以利用内置的 `concurrent.futures` 库对代码进行并行化处理，从而加快预分词的速度。具体而言，在实现并行预分词时，我们建议将语料库切分成若干数据块（chunk），并确保每个数据块的边界都位于某个特殊标记的起始处。你可以直接使用[这个链接](https://github.com/stanford-cs336/assignment1-basics/blob/main/cs336_basics/pretokenization_example.py)中提供的初始代码来确定这些数据块的边界，进而据此将任务分配给各个进程。
+你会发现，预分词阶段往往是一个主要的瓶颈。你可以利用内置的 `concurrent.futures` 库对代码进行并行化处理，从而加快预分词的速度。具体而言，在实现并行预分词时，我们建议将语料库切分成若干数据块（chunk），并确保每个数据块的边界都位于某个特殊标记的起始处。你可以直接使用 [这个链接](https://github.com/stanford-cs336/assignment1-basics/blob/main/cs336_basics/pretokenization_example.py) 中提供的初始代码来确定这些数据块的边界，进而据此将任务分配给各个进程。
 
 这种分块方式始终有效，因为我们绝不希望跨越文档边界进行合并。就本次作业而言，你完全可以采用这种方式进行切分。不必担心遇到那种规模极大且不包含 `<|endoftext|>` 标记的语料库这一极端情况。
 
@@ -329,6 +333,8 @@ newest newest newest newest newest newest
 :::
 
 首先，我们实现一个最基本的串行 BPE 训练算法。这个串行 BPE 遵循 [BPE 示例](#bpe-example) 中描述的算法，不引入增量 pair 频率更新、优先队列或并行计算等额外的性能优化。你可以在 [bpe.py](https://github.com/jshn9515/dnnlpy/blob/main/src/dnnlpy/tokenizers/bpe/bpe.py) 中找到完整代码。
+
+![图 1.5.4 串行 BPE 训练流程](tokenizer/training-loop.svg)
 
 ```python
 @override
@@ -396,7 +402,7 @@ def _init_vocab(self) -> Vocab:
 
 首先，将 special tokens 编码为 UTF-8 bytes，并构造包含所有 256 种单字节值（0 到 255）的基础字节词表。随后，使用 `chain` 将两者连接起来，并通过 `enumerate` 为每个 token 分配唯一的整数 ID。返回的 `vocab` 是一个字典，键为 token ID，值为对应的 `bytes` 对象。需要注意的是，如果某个 special token 的 UTF-8 编码恰好与某个基础字节 token 相同，两条记录仍然会被保留，并拥有不同的 ID。
 
-#### 1.5.4.2 预分词
+#### 1.5.4.2 预分词 {#sec-pretokenization}
 
 ```python
 def _iter_batches(
@@ -661,7 +667,7 @@ python -m profiling.sampling run \
 运行命令，得到结果如下：
 
 ``` {python}
-df = pd.read_csv('tokenizer/bpe-prof.csv')
+df = pd.read_csv('tokenizer/bpe-profiling.csv')
 df.index = list(range(1, len(df) + 1))
 ipy.display(df.head(10))
 ```
@@ -681,7 +687,7 @@ python -m profiling.sampling run \
 
 得到 `flamegraph.html` 文件截图如下：
 
-![图 1.5.4.6.1 BPE Tokenizer 训练性能分析火焰图](tokenizer/bpe-profiling-1.png){.lightbox}
+![图 1.5.4.6.1 BPE Tokenizer 训练性能分析火焰图](tokenizer/bpe-framegraph.png){.lightbox}
 
 对于热力图，在 `py315t` 环境下运行以下命令：
 
@@ -694,7 +700,7 @@ python -m profiling.sampling run \
 
 得到 `heatmap` 文件夹，其中包含 `index.html` 文件。打开该文件即可查看热力图。截图如下：
 
-![图 1.5.4.6.2 BPE Tokenizer 训练性能分析热力图](tokenizer/bpe-profiling-2.png){.lightbox}
+![图 1.5.4.6.2 BPE Tokenizer 训练性能分析热力图](tokenizer/bpe-heatmap.png){.lightbox}
 
 可以看到，火焰图和热力图都显示了 `Counter.update()` 方法是训练过程中最耗时的部分，热点主要集中在其内部的 `_count_elements()` C 函数中。此外，PyArrow 的 `extract_batch()` 方法也占据了较多时间。通过这些分析，我们可以针对性能瓶颈进行优化，例如尝试减少局部统计结果的合并次数，或者使用更高效的数据结构来存储和更新 token 频率。
 
@@ -742,6 +748,8 @@ BPE Tokenizer 训练过程耗时约 752 秒，使用 16 线程，峰值内存使
 ## 1.6 BPE Tokenizer 编码与解码
 
 在作业的前一部分中，我们实现了一个函数，用于训练一个基于输入文本的 BPE 分词器，从而获得分词器词汇表和 BPE 合并列表。现在，我们将实现一个 BPE 分词器，加载提供的词汇表和合并列表，并使用它们对文本进行编码和解码，使其与分词 ID 相对应。
+
+![图 1.6 BPE Tokenizer 编码与解码](tokenizer/encoding-decoding.svg)
 
 ### 1.6.1 文本编码
 
@@ -1166,9 +1174,13 @@ dnnlpy-cs336-a1-encode-bpe -d openwebtext -f
 
 ### 1.8.1 并行 Pre-tokenization
 
-回顾 1.5.4.2 节中的例子，`' low'` 在第一行文本中出现了 4 次。每遇到一次 `' low'`，我们都会调用一次 `word_to_tokens`，得到相同的 `(b' ', b'l', b'o', b'w')`。既然我们只关心每个 pre-token 的出现频率，能否先统计字符串的出现频率，最后再调用 `word_to_tokens` 呢？
+回顾 [1.5.4.2 节](#sec-pretokenization) 中的例子，`' low'` 在第一行文本中出现了 4 次。每遇到一次 `' low'`，我们都会调用一次 `word_to_tokens`，得到相同的 `(b' ', b'l', b'o', b'w')`。既然我们只关心每个 pre-token 的出现频率，能否先统计字符串的出现频率，最后再调用 `word_to_tokens` 呢？
 
-因此，在 `FastBPETrainer` 中，我们将每个 batch 交给一个 worker thread 进行预分词，从而直接使用 `Counter(self._iter_words(texts))` 统计各个 pre-token 的出现频率。随后，在主线程中合并各个 batch 的统计结果。以 Python 3.14 及以上版本为例：
+因此，在 `FastBPETrainer` 中，我们将每个 batch 交给一个 worker thread 进行预分词，从而直接使用 `Counter(self._iter_words(texts))` 统计各个 pre-token 的出现频率。随后，在主线程中合并各个 batch 的统计结果。
+
+![图 1.8.1.1 FastBPETrainer 的并行预分词](tokenizer/parallel-pretokenization.svg)
+
+以 Python 3.14 及以上版本为例：
 
 ```python
 with ThreadPoolExecutor(self.num_workers) as executor:
@@ -1191,6 +1203,8 @@ return Counter(word_freq)
 
 为了解决这个问题，我们决定使用**线程局部存储（thread-local storage, TLS）**。我们在 `__init__` 方法中定义 `self._local = threading.local()`，并在 `_get_pattern` 函数中为每个线程分别编译并保存正则表达式：
 
+![图 1.8.1.2 FastBPETokenizer 的线程局部存储](tokenizer/thread-local-storage.svg)
+
 ```python
 patterns = getattr(self._local, 'patterns', None)
 if patterns is None:
@@ -1209,7 +1223,7 @@ return patterns[source]
 
 这里需要注意的是，如果直接调用 `re.compile`，由于 `regex` 库会缓存编译结果，多个线程仍有可能得到同一个 `Pattern` 对象。因此，我们需要指定 `cache_pattern=False`。同一个线程在处理后续 batch 时，可以直接复用之前编译好的正则表达式。
 
-不过，在使用 Python 标准库 `re` 时，并没有观察到上述锁竞争问题。不过，GPT-2 的正则表达式中使用了 `\p{L}` 和 `\p{N}`，分别用于匹配 Unicode 中的字母和数字。这类 Unicode 属性转义直到 [Python 3.16](https://docs.python.org/3.16/library/re.html) 才得到标准库 `re` 的支持，因此这里仍然使用 `regex`。
+不过，在使用 Python 标准库 `re` 时，并没有观察到上述锁竞争问题。然而，GPT-2 的正则表达式中使用了 `\p{L}` 和 `\p{N}`，分别用于匹配 Unicode 中的字母和数字。这类 Unicode 属性转义直到 [Python 3.16](https://docs.python.org/3.16/library/re.html) 才得到标准库 `re` 的支持，因此这里仍然使用 `regex`。
 
 经过上述优化后，预分词阶段的主要瓶颈在于将 `pyarrow` 中的文本转换为 Python 的 `str` 对象，以及主线程调用 `counter.update(counts)` 合并各个 batch 的统计结果。
 
@@ -1220,6 +1234,8 @@ return patterns[source]
 在前面的例子中，第一轮迭代选择的最佳 pair 为 `(b'o', b'w')`。这次合并不会影响 `' widest'` 中任何一个 pair 的出现频率。那么，如何找到所有包含 `(b'o', b'w')` 的 word 呢？
 
 在第一次统计相邻 token pair 的频率时，我们可以同时建立一个**倒排索引（inverted index）**：
+
+![图 1.8.2.1 FastBPETrainer 的倒排索引](tokenizer/inverted-index.svg)
 
 ```python
 words = list(word_freq)
@@ -1262,6 +1278,8 @@ for idx in tuple(pair_words[best_pair]):
 
 最后，我们将本轮更新涉及的 pair 及其更新后的非零频率重新压入堆中。那么，堆中原有的 `(count, pair)` 应该如何处理呢？这里采用**惰性删除（lazy deletion）**，即在取出堆顶元素时，判断其频率是否与 `pair_counts` 中记录的当前频率相同：
 
+![图 1.8.2.2 FastBPETrainer 的惰性删除](tokenizer/lazy-deletion.svg)
+
 ```python
 best_pair = None
 while heap:
@@ -1276,6 +1294,8 @@ while heap:
 ### 1.8.3 缓存 Pre-token 的编码结果
 
 在训练时，我们可以先统计每个 pre-token 的出现频率。但在编码时，我们需要按照原文中的顺序返回所有的 token ID。例如，在编码 `'low low low low low'` 时，虽然我们需要依次返回 4 份 `' low'` 的编码结果，但只需要对 `' low'` 执行一次 BPE merge。这就意味着，如果我们在编码过程中缓存每个 pre-token 的编码结果，就可以避免重复计算。
+
+![图 1.8.3 FastBPETokenizer 的 LRU 缓存](tokenizer/lru-cache.svg)
 
 因此，在 `FastBPETokenizer` 的 `__init__` 方法中，我们使用 LRU 缓存父类 `_encode_word` 方法的返回值：
 
@@ -1304,6 +1324,8 @@ worker._encode_word_cached = lru_cache(self.cache_size)(
 ```
 
 如果每处理一个 chunk 都创建一个新的 tokenizer，那么除了需要重复复制字典和编译正则表达式外，上一个 chunk 中缓存的编码结果也无法复用。因此，我们使用一个列表 `_idle_workers` 作为对象池（object pool），保存当前空闲的 tokenizer：
+
+![图 1.8.4 FastBPETokenizer 的对象池](tokenizer/object-pool.svg)
 
 ```python
 def _encode_chunk(self, texts: Sequence[str]) -> list[list[int]]:
