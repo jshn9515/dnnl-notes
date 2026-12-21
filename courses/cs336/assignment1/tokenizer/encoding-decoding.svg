@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" font-weight="400" viewBox="0 0 960 383" width="100%">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8190A2"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="958" height="381" rx="16" fill="#FFFFFF" stroke="#DCE3EB" stroke-width="1.3"/>
+  <rect x="26" y="18" width="908" height="43" rx="9" fill="#F1F4F7"/>
+  <text x="480.0" y="45.5" fill="#243244" font-size="18" text-anchor="middle" font-family="Consolas, Menlo, monospace">the cat ate
+  </text>
+  <path d="M175 62 L175 83" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <path d="M480 62 L480 83" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <path d="M785 62 L785 83" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="26" y="86" width="292" height="202" rx="9" fill="#FFFFFF" stroke="#DCE3EB" stroke-width="1.3"/>
+  <text x="172" y="109" fill="#243244" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">the
+  </text>
+  <rect x="91.5" y="119" width="49" height="36" rx="9" fill="#F1F4F7"/>
+  <text x="116.0" y="143.0" fill="#243244" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">t
+  </text>
+  <rect x="147.5" y="119" width="49" height="36" rx="9" fill="#F1F4F7"/>
+  <text x="172.0" y="143.0" fill="#243244" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">h
+  </text>
+  <rect x="203.5" y="119" width="49" height="36" rx="9" fill="#F1F4F7"/>
+  <text x="228.0" y="143.0" fill="#243244" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">e
+  </text>
+  <rect x="147.5" y="181" width="49" height="36" rx="9" fill="#E2ECFA"/>
+  <text x="172.0" y="205.0" fill="#245B9D" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">the
+  </text>
+  <rect x="147.5" y="241" width="49" height="36" rx="9" fill="#DDF2E7"/>
+  <text x="172.0" y="265.0" fill="#206B48" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">9
+  </text>
+  <path d="M172 156 L172 178" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <path d="M172 218 L172 238" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="334" y="86" width="292" height="202" rx="9" fill="#FFFFFF" stroke="#DCE3EB" stroke-width="1.3"/>
+  <text x="480" y="109" fill="#243244" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">␠cat
+  </text>
+  <rect x="371.5" y="119" width="49" height="36" rx="9" fill="#F1F4F7"/>
+  <text x="396.0" y="143.0" fill="#243244" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">␠
+  </text>
+  <rect x="427.5" y="119" width="49" height="36" rx="9" fill="#F1F4F7"/>
+  <text x="452.0" y="143.0" fill="#243244" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">c
+  </text>
+  <rect x="483.5" y="119" width="49" height="36" rx="9" fill="#F1F4F7"/>
+  <text x="508.0" y="143.0" fill="#243244" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">a
+  </text>
+  <rect x="539.5" y="119" width="49" height="36" rx="9" fill="#F1F4F7"/>
+  <text x="564.0" y="143.0" fill="#243244" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">t
+  </text>
+  <rect x="399.5" y="181" width="49" height="36" rx="9" fill="#E2ECFA"/>
+  <text x="424.0" y="205.0" fill="#245B9D" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">␠c
+  </text>
+  <rect x="455.5" y="181" width="49" height="36" rx="9" fill="#E2ECFA"/>
+  <text x="480.0" y="205.0" fill="#245B9D" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">a
+  </text>
+  <rect x="511.5" y="181" width="49" height="36" rx="9" fill="#E2ECFA"/>
+  <text x="536.0" y="205.0" fill="#245B9D" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">t
+  </text>
+  <rect x="399.5" y="241" width="49" height="36" rx="9" fill="#DDF2E7"/>
+  <text x="424.0" y="265.0" fill="#206B48" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">7
+  </text>
+  <rect x="455.5" y="241" width="49" height="36" rx="9" fill="#DDF2E7"/>
+  <text x="480.0" y="265.0" fill="#206B48" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">1
+  </text>
+  <rect x="511.5" y="241" width="49" height="36" rx="9" fill="#DDF2E7"/>
+  <text x="536.0" y="265.0" fill="#206B48" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">5
+  </text>
+  <path d="M480 156 L480 178" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <path d="M480 218 L480 238" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="642" y="86" width="292" height="202" rx="9" fill="#FFFFFF" stroke="#DCE3EB" stroke-width="1.3"/>
+  <text x="788" y="109" fill="#243244" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">␠ate
+  </text>
+  <rect x="679.5" y="119" width="49" height="36" rx="9" fill="#F1F4F7"/>
+  <text x="704.0" y="143.0" fill="#243244" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">␠
+  </text>
+  <rect x="735.5" y="119" width="49" height="36" rx="9" fill="#F1F4F7"/>
+  <text x="760.0" y="143.0" fill="#243244" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">a
+  </text>
+  <rect x="791.5" y="119" width="49" height="36" rx="9" fill="#F1F4F7"/>
+  <text x="816.0" y="143.0" fill="#243244" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">t
+  </text>
+  <rect x="847.5" y="119" width="49" height="36" rx="9" fill="#F1F4F7"/>
+  <text x="872.0" y="143.0" fill="#243244" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">e
+  </text>
+  <rect x="735.5" y="181" width="49" height="36" rx="9" fill="#E2ECFA"/>
+  <text x="760.0" y="205.0" fill="#245B9D" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">␠at
+  </text>
+  <rect x="791.5" y="181" width="49" height="36" rx="9" fill="#E2ECFA"/>
+  <text x="816.0" y="205.0" fill="#245B9D" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">e
+  </text>
+  <rect x="735.5" y="241" width="49" height="36" rx="9" fill="#DDF2E7"/>
+  <text x="760.0" y="265.0" fill="#206B48" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">10
+  </text>
+  <rect x="791.5" y="241" width="49" height="36" rx="9" fill="#DDF2E7"/>
+  <text x="816.0" y="265.0" fill="#206B48" font-size="17" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">3
+  </text>
+  <path d="M788 156 L788 178" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <path d="M788 218 L788 238" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <text x="480" y="309" fill="#627185" font-size="14" text-anchor="middle">Apply learned merges by rank within each pre-token (not across boundaries).
+  </text>
+  <rect x="26" y="325" width="440" height="40" rx="9" fill="#DDF2E7"/>
+  <text x="246.0" y="351.0" fill="#206B48" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">[9, 7, 1, 5, 10, 3]
+  </text>
+  <path d="M469 345 L523 345" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="528" y="325" width="406" height="40" rx="9" fill="#F1F4F7"/>
+  <text x="731.0" y="351.0" fill="#243244" font-size="18" text-anchor="middle" font-family="Consolas, Menlo, monospace">the cat ate
+  </text>
+  <text x="498" y="334" fill="#627185" font-size="12" text-anchor="middle">decode
+  </text>
+</svg>

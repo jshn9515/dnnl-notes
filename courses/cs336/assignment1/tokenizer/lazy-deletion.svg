@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" font-weight="400" viewBox="0 0 960 286" width="100%">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8190A2"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="958" height="284" rx="16" fill="#FFFFFF" stroke="#DCE3EB" stroke-width="1.3"/>
+  <text x="28" y="35" fill="#627185" font-size="18" text-anchor="start">Max-heap (entries ordered by count)
+  </text>
+  <text x="579" y="35" fill="#627185" font-size="18" text-anchor="start">Current pair_counts
+  </text>
+  <rect x="28" y="53" width="276" height="49" rx="9" fill="#FBE5E3"/>
+  <text x="166.0" y="83.5" fill="#A8413A" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">(9, (e, s))
+  </text>
+  <path d="M305 77 L340 77" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="344" y="53" width="211" height="49" rx="9" fill="#FBE5E3"/>
+  <text x="449.5" y="83.5" fill="#A8413A" font-size="18" text-anchor="middle">stale → discard
+  </text>
+  <rect x="579" y="53" width="351" height="49" rx="9" fill="#F1F4F7"/>
+  <text x="754.5" y="83.5" fill="#243244" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">(e, s) → 3
+  </text>
+  <rect x="28" y="114" width="276" height="49" rx="9" fill="#FBE5E3"/>
+  <text x="166.0" y="144.5" fill="#A8413A" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">(8, (w, e))
+  </text>
+  <path d="M305 138 L340 138" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="344" y="114" width="211" height="49" rx="9" fill="#FBE5E3"/>
+  <text x="449.5" y="144.5" fill="#A8413A" font-size="18" text-anchor="middle">stale → discard
+  </text>
+  <rect x="579" y="114" width="351" height="49" rx="9" fill="#F1F4F7"/>
+  <text x="754.5" y="144.5" fill="#243244" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">(w, e) → 6
+  </text>
+  <rect x="28" y="175" width="276" height="49" rx="9" fill="#DDF2E7"/>
+  <text x="166.0" y="205.5" fill="#206B48" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">(7, (o, w))
+  </text>
+  <path d="M305 199 L340 199" fill="none" stroke="#A5B1C0" stroke-width="1.7" marker-end="url(#arrow)"/>
+  <rect x="344" y="175" width="211" height="49" rx="9" fill="#DDF2E7"/>
+  <text x="449.5" y="205.5" fill="#206B48" font-size="18" text-anchor="middle">valid → select
+  </text>
+  <rect x="579" y="175" width="351" height="49" rx="9" fill="#F1F4F7"/>
+  <text x="754.5" y="205.5" fill="#243244" font-size="18" font-weight="600" text-anchor="middle" font-family="Consolas, Menlo, monospace">(o, w) → 7
+  </text>
+  <rect x="28" y="243" width="902" height="28" rx="9" fill="#F1F4F7"/>
+  <text x="479" y="262" fill="#627185" font-size="13" font-weight="400" text-anchor="middle">Illustrative heap snapshot: accept the first popped entry whose count matches the current count.
+  </text>
+</svg>
