@@ -677,7 +677,7 @@ python -m profiling.sampling run \
 
 得到 `flamegraph.html` 文件截图如下：
 
-![图 1.5.4.6.1 BPE Tokenizer 训练性能分析火焰图](tokenizer/part1-bpe-profiling-1.png){.lightbox}
+![图 1.5.4.6.1 BPE Tokenizer 训练性能分析火焰图](tokenizer/bpe-profiling-1.png){.lightbox}
 
 对于热力图，在 `py315t` 环境下运行以下命令：
 
@@ -690,7 +690,7 @@ python -m profiling.sampling run \
 
 得到 `heatmap` 文件夹，其中包含 `index.html` 文件。打开该文件即可查看热力图。截图如下：
 
-![图 1.5.4.6.2 BPE Tokenizer 训练性能分析热力图](tokenizer/part1-bpe-profiling-2.png){.lightbox}
+![图 1.5.4.6.2 BPE Tokenizer 训练性能分析热力图](tokenizer/bpe-profiling-2.png){.lightbox}
 
 可以看到，火焰图和热力图都显示了 `Counter.update()` 方法是训练过程中最耗时的部分，热点主要集中在其内部的 `_count_elements()` C 函数中。此外，PyArrow 的 `extract_batch()` 方法也占据了较多时间。通过这些分析，我们可以针对性能瓶颈进行优化，例如尝试减少局部统计结果的合并次数，或者使用更高效的数据结构来存储和更新 token 频率。
 
