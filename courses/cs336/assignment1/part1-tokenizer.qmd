@@ -12,19 +12,21 @@ order: 1
 在本次作业的第一部分，我们将实现并训练一个基于字节的字节对编码（Byte-Pair Encoding, BPE）分词器 [@sennrich2016BPE; @wang2020BPE]。具体而言，我们将把任意 Unicode 字符串表示为字节序列，并在该字节序列上训练我们的 BPE 分词器。随后，我们将利用该分词器将文本（字符串）编码为 tokens，以用于语言建模。
 
 ```{python}
+from pprint import pprint
+
+import dnnlpy.tokenizers as dltk
 import IPython.display as ipy
 import pandas as pd
+import regex
 ```
 
 ## 1.1 Unicode 标准
 
 Unicode 是一种将字符映射为整数码位的文本编码标准。截至 Unicode 17.0.0 版本（于 2025 年 9 月发布），该标准定义了涵盖 172 种书写系统的 159,801 个字符。例如，字符“s”对应的码位是 115（通常记作 `U+0073`，其中 `U+` 是约定俗成的前缀，而 0073 是 115 的 16 进制表示），字符“牛”对应的码位则是 29275。在 Python 中，`ord()` 函数可以将单个 Unicode 字符转换为其对应的整数形式，`chr()` 函数可以将整数形式的 Unicode 码位转换为包含相应字符的字符串。
 
-```python
->>> ord('牛')
-29275
->>> chr(29275)
-'牛'
+```{python}
+print('ord:', ord('牛'))
+print('chr:', chr(29275))
 ```
 
 ::: {.callout-caution}
@@ -50,15 +52,11 @@ Unicode 是一种将字符映射为整数码位的文本编码标准。截至 Un
 
 代码的输出如下：
 
-```python
->>> chr(0)
-'\x00'
->>> print(chr(0))
-
->>> 'this is a test' + chr(0) + 'string'
-'this is a test\x00string'
->>> print('this is a test' + chr(0) + 'string')
-this is a teststring
+```{python}
+print('(a)', repr(chr(0)))
+print('(b)', chr(0))
+print('(c)', repr('this is a test' + chr(0) + 'string'))
+print('(d)', 'this is a test' + chr(0) + 'string')
 ```
 
 ## 1.2 Unicode 编码
@@ -67,23 +65,15 @@ this is a teststring
 
 若要将 Unicode 字符串编码为 UTF-8，可以使用 Python 中的 `encode()` 函数。若要获取 Python 中 `bytes` 对象底层的字节值，可以对其进行迭代（例如调用 `list()`）。最后，可以使用 `decode()` 函数将 UTF-8 字节串解码为 Unicode 字符串。
 
-```python
->>> test_string = 'hello! 你好！'
->>> utf8_encoded = test_string.encode()
->>> utf8_encoded
-b'hello! \xe4\xbd\xa0\xe5\xa5\xbd\xef\xbc\x81'
->>> type(utf8_encoded)
-<class 'bytes'>
->>> # Get the byte values for the encoded string (integers from 0 to 255).
->>> list(utf8_encoded)
-[104, 101, 108, 108, 111, 33, 32, 228, 189, 160, 229, 165, 189, 239, 188, 129]
->>> # One byte does not necessarily correspond to one Unicode character!
->>> len(test_string)
-10
->>> len(utf8_encoded)
-16
->>> utf8_encoded.decode()
-hello! 你好！
+```{python}
+test_string = 'hello! 你好！'
+utf8_encoded = test_string.encode()
+print('UTF-8 encoded bytes:', utf8_encoded)
+print('Type of encoded bytes:', type(utf8_encoded))
+print('Byte values:', list(utf8_encoded))
+print('Length of original string:', len(test_string))
+print('Length of UTF-8 encoded bytes:', len(utf8_encoded))
+print('Decoded string:', utf8_encoded.decode())
 ```
 
 通过将 Unicode 码位转换为 bytes 序列（例如采用 UTF-8 编码），我们实际上是将一系列码位（即包含 159,801 个有效值的 21 位整数）转化为了 bytes 序列（即 0 到 255 之间的整数）。这种由 256 个字节组成的词表要容易处理得多。在采用基于字节的 tokenization 方法时，我们无需担心 out-of-vocabulary 问题，因为我们知道，任何输入文本都可以表示为 0 到 255 之间的整数序列。
@@ -106,7 +96,21 @@ def decode_utf8_bytes_to_str_wrong(bytestring: bytes) -> str:
 
 (a) UTF-8 对于 ASCII 密集型文本来说更节省空间，因为它仅使用一个字节对 ASCII 字符进行编码，而 UTF-16 和 UTF-32 分别需要两个和四个字节。UTF-8 还向后兼容 ASCII，是使用最广泛的编码。
 (b) 该函数不正确，因为一个 UTF-8 字符可以跨越多个字节，因此独立解码每个字节可能会引发错误。例如 `é` 的 UTF-8 编码是 `b'\xc3\xa9'`，如果将其拆分为两个单独的字节进行解码，将会导致 `UnicodeDecodeError`。
-(c) 例如 `b'\xff\xff'`。该字节序列无效，因为 `0xFF` 不符合任何有效的 UTF-8 起始字节或后续字节模式。
+(c) 例如 `b'\xff\xff'`。该字节序列是无效的，因为 `0xFF` 不符合任何有效的 UTF-8 起始字节或后续字节模式。
+
+```{python}
+encoded = 'é'.encode('utf-8')
+
+try:
+    [bytes([b]).decode('utf-8') for b in encoded]
+except UnicodeDecodeError as err:
+    print('(b)', 'UnicodeDecodeError:', err)
+
+try:
+    b'\xc3\x28'.decode('utf-8')
+except UnicodeDecodeError as err:
+    print('(c)', 'UnicodeDecodeError:', err)
+```
 
 ## 1.3 Subword Tokenization
 
@@ -136,28 +140,24 @@ BPE 分词器的训练过程主要包含三个步骤。
 
 我们将使用从 [TikToken](https://github.com/openai/tiktoken/blob/main/tiktoken_ext/openai_public.py) 获取的比原始正则表达式稍微美观一些的形式：
 
-```python
->>> pat = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
+```{python}
+pat = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
 ```
 
 利用此 pre-tokener 以交互方式对文本进行切分，或许有助于更好地了解其运行表现：
 
-```python
->>> # requires `regex` package
->>> import regex as re
->>> re.findall(pat, "Some text that I'll pre-tokenize.")
-['Some', ' text', ' that', ' I', "'ll", ' pre', '-', 'tokenize', '.']
+```{python}
+regex.findall(pat, "Some text that I'll pre-tokenize.")
 ```
 
-不过，在代码中使用时，应采用 `re.finditer`，这样在构建 pre-tokens 到其出现次数的映射关系时，就无需将这些预分词存储下来，可以很大程度上节省内存开销。
+不过，在代码中使用时，应采用 `regex.finditer`，这样在构建 pre-tokens 到其出现次数的映射关系时，就无需将这些预分词存储下来，可以很大程度上节省内存开销。
 
 ### 1.4.3 计算 BPE Merges
 
 既然我们已经将输入文本转换为 pre-tokens，并将每个 pre-token 表示为 UTF-8 字节序列，那么我们就可以计算 BPE 合并操作（即训练 BPE 分词器）。从宏观层面来看，BPE 算法会迭代统计每一对字节，并找出出现频率最高的那一对（记为 `(A, B)`）。随后，该高频字节对 `(A, B)` 的每一次出现都会被合并，被替换为一个新的 token `AB`。这个新合并的 token 会被加入到词表中。因此，经过 BPE 训练后的最终词表大小，等于初始词表大小加上训练过程中执行的 BPE 合并操作次数。为了提高 BPE 训练的效率，我们不考虑跨越 pre-token 边界的字节对。在计算合并操作时，如果多个字节对的频率相同，则优先选择在字典序中较大的那一个。例如，如果字节对 `(A, B)`、`(A, C)`、`(B, ZZ)`以及 `(BA, A)` 的频率并列最高，我们就会选择合并 `(BA, A)`：
 
-```python
->>> max([('A', 'B'), ('A', 'C'), ('B', 'ZZ'), ('BA', 'A')])
-('BA', 'A')
+```{python}
+max([(b'A', b'B'), (b'A', b'C'), (b'B', b'ZZ'), (b'BA', b'A')])
 ```
 
 ### 1.4.4 Special Tokens
@@ -306,6 +306,8 @@ newest newest newest newest newest newest
 与其直接在完整的 TinyStories 数据集上训练分词器，我们建议您先在数据的一个小子集（即 debug 数据集）上进行训练。例如，您可以改用 TinyStories 的验证集来训练分词器。该验证集包含 2.2 万份文档，而完整数据集则包含 212 万份。这体现了一种通用的开发策略：在条件允许的情况下，通过缩小规模（例如使用更小的数据集、更小的模型规模等）来加快开发进程。在确定调试数据集的大小或超参数配置时，需要仔细权衡：调试集既要足够大，以确保能够复现完整配置中存在的瓶颈（从而保证所做的优化具有通用性），又不能太大，以免运行耗时过长。
 :::
 
+### 1.5.4 串行 BPE Trainer 的实现
+
 ::: {.callout-caution}
 # Problem (train_bpe): BPE Tokenizer Training (15 pts)
 
@@ -319,10 +321,8 @@ newest newest newest newest newest newest
 - `vocab`：一个词表，键为 token（字符串），值为对应的 token ID（整数）；
 - `merges`：一个列表，包含按顺序执行的 BPE 合并操作。每个合并操作应表示为一个二元组 `(A, B)`，其中 `A` 和 `B` 是两个 token，它们在训练过程中被合并为一个新 token。合并操作应按创建顺序排列。
 
-若要使用我们提供的测试用例来验证你实现的 BPE 训练函数，首先需要在 `adapters.run_train_bpe` 中实现 test adapter。随后，运行 `pytest tests/test_tokenizers` 即可。你的实现应能通过所有测试用例。此外，你也可以选择（请注意，这可能需要投入大量时间）使用系统级编程语言，例如 C++（可考虑使用 `pybind11` 或 `nanobind`）或 Rust（使用 `PyO3`）来实现训练方法中的核心部分。若采取此方案，请务必明确哪些操作涉及数据拷贝，哪些操作可以直接读取 Python 内存中的数据；同时，请提供相应的构建说明，或者确保项目仅通过 `pyproject.toml` 即可完成构建。另外需要提醒的是，GPT-2 所使用的正则表达式在大多数正则引擎中支持度不佳；即便某些引擎支持，其执行效率也往往过低。因此，你可以考虑使用 [regex](https://github.com/mrabarnett/mrab-regex) 库来实现正则表达式的预分词功能。
+若要使用我们提供的测试用例来验证你实现的 BPE 训练函数，首先需要在 `adapters.run_train_bpe` 中实现 test adapter。随后，运行 `pytest tests\test_cs336\test_assignment1` 即可。你的实现应能通过所有测试用例。此外，你也可以选择（请注意，这可能需要投入大量时间）使用系统级编程语言，例如 C/C++（可考虑使用 `pybind11` 或 `nanobind`）或 Rust（使用 `PyO3`）来实现训练方法中的核心部分。若采取此方案，请务必明确哪些操作涉及数据拷贝，哪些操作可以直接读取 Python 内存中的数据；同时，请提供相应的构建说明，或者确保项目仅通过 `pyproject.toml` 即可完成构建。另外需要提醒的是，GPT-2 所使用的正则表达式在大多数正则引擎中支持度不佳；即便某些引擎支持，其执行效率也往往过低。因此，你可以考虑使用 [regex](https://github.com/mrabarnett/mrab-regex) 库来实现正则表达式的预分词功能。
 :::
-
-### 1.5.4 串行 BPE Trainer 的实现
 
 首先，我们实现一个最基本的串行 BPE 训练算法。这个串行 BPE 遵循 [BPE 示例](#bpe-example) 中描述的算法，不引入增量 pair 频率更新、优先队列或并行计算等额外的性能优化。你可以在 [bpe.py](https://github.com/jshn9515/dnnlpy/blob/main/src/dnnlpy/tokenizers/bpe/bpe.py) 中找到完整代码。
 
@@ -453,18 +453,14 @@ def pretokenize(self, iterator: Iterable[str | Sequence[str]]) -> WordCounts:
 
 例如，假设我们有一个不包含 special tokens 的 trainer，输入文本为：
 
-```python
->>> texts = [
-...     'low low low low low',
-...     'lower lower widest widest widest',
-... ]
->>> word_freq = trainer.pretokenize(texts)
->>> word_freq
-Counter({(b' ', b'l', b'o', b'w'): 4,
-         (b' ', b'w', b'i', b'd', b'e', b's', b't'): 3,
-         (b'l', b'o', b'w'): 1,
-         (b'l', b'o', b'w', b'e', b'r'): 1,
-         (b' ', b'l', b'o', b'w', b'e', b'r'): 1})
+```{python}
+texts = [
+    'low low low low low',
+    'lower lower widest widest widest',
+]
+trainer = dltk.BPETrainer(vocab_size=300)
+word_freq = trainer.pretokenize(texts)
+pprint(word_freq)
 ```
 
 需要注意的是，GPT-2 的预分词规则通常会将单词前面的空格保留在 pre-token 中，因此 `' low'` 和 `'low'` 是两个不同的 pre-token。
@@ -489,20 +485,9 @@ def _count_pairs(self, word_freq: WordCounts) -> PairCounts:
 
 将预分词阶段得到的 `word_freq` 作为输入，调用 `_count_pairs`：
 
-```python
->>> pair_freq = trainer._count_pairs(word_freq)
->>> pair_freq
-Counter({(b'l', b'o'): 7,
-         (b'o', b'w'): 7,
-         (b' ', b'l'): 5,
-         (b' ', b'w'): 3,
-         (b'w', b'i'): 3,
-         (b'i', b'd'): 3,
-         (b'd', b'e'): 3,
-         (b'e', b's'): 3,
-         (b's', b't'): 3,
-         (b'w', b'e'): 2,
-         (b'e', b'r'): 2})
+```{python}
+pair_freq = trainer._count_pairs(word_freq)
+pprint(pair_freq)
 ```
 
 返回的 `pair_freq` 是一个 `Counter` 对象，键为相邻 token pair，值为其在整个语料中的出现频率。需要注意，经过多轮 BPE merge 后，一个 token 可能包含多个字节，因此这里统计的是相邻 token pair，而不一定是相邻 byte pair。
@@ -523,12 +508,9 @@ vocab[len(vocab)] = new_token
 
 例如，根据前面得到的 `pair_freq`：
 
-```python
->>> best_pair = max(pair_freq, key=lambda p: (pair_freq[p], p))
->>> best_pair
-(b'o', b'w')
->>> best_pair[0] + best_pair[1]
-b'ow'
+```{python}
+best_pair = max(pair_freq, key=lambda p: (pair_freq[p], p))
+print(best_pair)
 ```
 
 虽然 `(b'l', b'o')` 和 `(b'o', b'w')` 的出现频率均为 7，但后者的字典序更大，因此被选为本轮迭代的合并对象。如果初始词表仅包含 256 个基础字节 token，那么新 token `b'ow'` 的 ID 为 256。
@@ -554,12 +536,12 @@ def _merge_word(word: Word, pair: Pair) -> Word:
 
 该方法从左到右遍历 token 序列。如果当前 token 和下一个 token 恰好组成指定的 pair，则将它们拼接为一个新的 token，并将索引向前移动两个位置；否则保留当前 token，并将索引向前移动一个位置。这样可以保证每个 token 在本轮扫描中最多参与一次合并。例如：
 
-```python
->>> trainer._merge_word(
-...     (b'l', b'o', b'w', b'e', b'r'),
-...     (b'o', b'w'),
-... )
-(b'l', b'ow', b'e', b'r')
+```{python}
+word = trainer._merge_word(
+    (b'l', b'o', b'w', b'e', b'r'),
+    (b'o', b'w'),
+)
+print(word)
 ```
 
 随后，在 `train_from_iterator` 中，使用 `_merge_word` 更新整个频率表：
@@ -598,39 +580,19 @@ Counter(
 
 最后，我们调用 `train_from_iterator` 方法对前面的示例文本进行训练。这里假设没有设置 special tokens，并且 `vocab_size` 至少为 268。为了便于观察，仅展示训练过程中学习得到的新 token：
 
-```python
->>> vocab, merges = trainer.train_from_iterator(texts)
->>> {idx: token for idx, token in vocab.items() if idx >= 256}
-{256: b'ow',
- 257: b'low',
- 258: b' low',
- 259: b'wi',
- 260: b'wid',
- 261: b'wide',
- 262: b'wides',
- 263: b'widest',
- 264: b' widest',
- 265: b'er',
- 266: b'lower',
- 267: b' lower'}
->>> merges
-[(b'o', b'w'),
- (b'l', b'ow'),
- (b' ', b'low'),
- (b'w', b'i'),
- (b'wi', b'd'),
- (b'wid', b'e'),
- (b'wide', b's'),
- (b'wides', b't'),
- (b' ', b'widest'),
- (b'e', b'r'),
- (b'low', b'er'),
- (b' low', b'er')]
+```{python}
+vocab, merges = trainer.train_from_iterator(texts)
+print('Vocab (new tokens):')
+pprint({idx: token for idx, token in vocab.items() if idx >= 256})
+print('\nMerges:')
+pprint(merges)
 ```
 
 训练最终返回两个对象：`vocab` 保存 token ID 与 token bytes 之间的映射，`merges` 则按照学习顺序保存所有合并规则。后续在 BPE encoding 阶段，可以根据 `merges` 确定各个 pair 的合并优先级，并使用 `vocab` 将最终的 token 序列转换为 token IDs。
 
 至此，我们完成了一个最基本的串行 byte-level BPE 训练算法。该算法的主要性能瓶颈在于每轮 merge 都需要重新遍历所有不同的 token 序列，统计 pair 频率，并重新构建 `word_freq`。实际上，一次 merge 只会影响包含最佳 pair 的序列，因此后续可以通过增量更新 pair 频率等方式减少重复计算。
+
+### 1.5.5 在 TinyStories 数据集上训练 BPE Tokenizer
 
 ::: {.callout-caution}
 # Problem (train_bpe_tinystories): BPE Training on TinyStories (2 pts)
@@ -669,7 +631,7 @@ dnnlpy-cs336-a1-train-bpe -d tinystories -f
 [INFO] Saved tokenizer to tinystories-train-bpe-10000.json.
 ```
 
-BPE Tokenizer 训练过程耗时约 19 秒，使用 16 线程，峰值内存使用量约为 2.45 GiB。词表中最长的 token 为 `' accomplishment'`，长度为 15 个字节，这在 Tinystories 语料库中是合理的。
+BPE Tokenizer 训练过程耗时约 19 秒，使用 16 线程，峰值内存使用量约为 2.45 GiB。词表中最长的 token 为 `' accomplishment'`，长度为 15 字节，这在 Tinystories 语料库中是合理的。
 
 接下来对训练代码进行性能分析。这里使用 Python 3.15 引入的 Tachyon 来进行采样式性能分析。与追踪式性能分析不同，采样式性能分析通过定期采样程序的调用栈来估计各个函数的耗时分布，从而大幅降低了运行开销。对于 Python 3.14 或更低版本，可以使用 `cProfile` 或者 `py-spy` 等第三方库。详细信息参见 [PEP 799](https://peps.python.org/pep-0799/)。
 
@@ -695,7 +657,7 @@ python -m profiling.sampling run \
 运行命令，得到结果如下：
 
 ``` {python}
-df = pd.read_csv('tokenizer/bpe_prof.csv')
+df = pd.read_csv('tokenizer/bpe-prof.csv')
 df.index = list(range(1, len(df) + 1))
 ipy.display(df.head(10))
 ```
@@ -730,7 +692,9 @@ python -m profiling.sampling run \
 
 ![图 1.5.4.6.2 BPE Tokenizer 训练性能分析热力图](tokenizer/part1-bpe-profiling-2.png){.lightbox}
 
-可以看到，火焰图和热力图都显示了 `Counter.update()` 方法是训练过程中最耗时的部分。由于该方法在合并子线程局部统计结果时是由主线程串行执行的，因此成为限制训练速度的主要瓶颈。此外，`extract_batch()` 方法也占据了较多的时间。通过这些分析，我们可以针对性能瓶颈进行优化，例如尝试减少局部统计结果的合并次数，或者使用更高效的数据结构来存储和更新 token 频率。
+可以看到，火焰图和热力图都显示了 `Counter.update()` 方法是训练过程中最耗时的部分，热点主要集中在其内部的 `_count_elements()` C 函数中。此外，PyArrow 的 `extract_batch()` 方法也占据了较多时间。通过这些分析，我们可以针对性能瓶颈进行优化，例如尝试减少局部统计结果的合并次数，或者使用更高效的数据结构来存储和更新 token 频率。
+
+### 1.5.6 在 OpenWebText 数据集上训练 BPE Tokenizer
 
 接下来，我们将尝试在 OpenWebText 数据集上训练一个 byte-level BPE Tokenzier。和之前一样，我们建议你查看一下该数据集，以便更好地了解其内容。
 
@@ -748,7 +712,30 @@ python -m profiling.sampling run \
 (b) 比较并分析在 TinyStories 上训练得到的分词器与在 OpenWebText 上训练得到的分词器之间的异同。
 :::
 
-## 1.6 BPE Tokenizer: 编码与解码
+在 OpenWebText 数据集上训练 BPE Tokenizer 的过程与在 TinyStories 上类似。你可以使用以下命令进行训练：
+
+```bash
+dnnlpy-cs336-a1-train-bpe -d openwebtext -f
+```
+
+得到输出如下：
+
+```text
+[INFO] Loading the train split of openwebtext.
+[INFO] Loaded 94,568,885 lines.
+[INFO] Training FastBPETokenizer with vocab_size=32000, special_tokens=['<|endoftext|>'].
+[INFO] Training complete. Time: 752.6227 seconds.
+[INFO] Memory (RSS): 734.39 MiB before training, 17.66 GiB peak during training (+16.95 GiB).
+[INFO] Vocabulary size: 32,000. Number of merges: 31,743.
+[INFO] Longest token (64 bytes): 'ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ'.
+[INFO] Saved tokenizer to openwebtext-train-bpe-32000.json.
+```
+
+BPE Tokenizer 训练过程耗时约 752 秒，使用 16 线程，峰值内存使用量约为 17.66 GiB。词表中最长的 token 为 `' ÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂÃÂ'`，长度为 64 字节。这是因为，在 OpenWebText 数据集中，部分网页文本存在字符编码错误，导致大量重复的乱码字符。尽管这些乱码仅出现在极少数文本行中，但由于其重复次数较多，对应的 token pair 仍具有较高的出现频率，因此在 BPE 训练过程中被不断合并，最终形成了一个长度为 64 字节的 token。此外，词表中还存在一个由 64 个连续连字符 `-` 组成的 token，与其并列最长。扣除掉这些异常 token，词表中长度最长的正常 token 分别为 `' disproportionately'` 和 `' telecommunications'`，长度为 19 字节。这一现象并非 BPE 算法的实现错误，而是原始训练语料的数据质量问题，也说明了训练语料的质量会直接影响 BPE Tokenizer 所学习到的词表。
+
+至于分词器的异同，TinyStories 的词表主要由适合儿童故事的简单英语单词组成，而 OpenWebText 的词表则包含更多样化的词汇，涵盖各类单词、人名、数字、代码以及网络特有的内容。两个词表共有 7,319 个相同的 token，约占 TinyStories 词表的 73%。在 OpenWebText 中，包含数字的 token 数量为 572 个，而在 TinyStories 中仅有 6 个。
+
+## 1.6 BPE Tokenizer 编码与解码
 
 在作业的前一部分中，我们实现了一个函数，用于训练一个基于输入文本的 BPE 分词器，从而获得分词器词汇表和 BPE 合并列表。现在，我们将实现一个 BPE 分词器，加载提供的词汇表和合并列表，并使用它们对文本进行编码和解码，使其与分词 ID 相对应。
 
@@ -839,7 +826,7 @@ class BPETokenizer:
     def decode(self, token_ids: Iterable[int]) -> str: ...
 ```
 
-若要使用我们提供的测试用例来验证你的分词器，你需要先在 `adapters.get_tokenizer` 处实现测试适配器。随后，运行 `pytest tests/test_tokenizers`。你的实现应能通过所有测试。
+若要使用我们提供的测试用例来验证你的分词器，你需要先在 `adapters.get_tokenizer` 处实现测试适配器。随后，运行 `pytest tests\test_cs336\test_assignment1`。你的实现应能通过所有测试。
 :::
 
 首先是 `BPETokenizer` 的初始化方法，实现如下：
@@ -1094,7 +1081,7 @@ def decode(self, token_ids: Iterable[int]) -> str:
 
 使用 `decode` 方法时，我们首先将所有 token ID 对应的字节序列拼接在一起，然后尝试将其解码为 Unicode 字符串。如果拼接后的字节序列中包含无效的 UTF-8 编码，则会使用 Unicode 替换字符 `U+FFFD` 来替换这些无效字节。
 
-## 1.7 Experiments
+## 1.7 BPE Tokenizer 对比实验
 
 ::: {.callout-caution}
 # Problem (tokenizer_experiments): Experiments with tokenizers (4 pts)
@@ -1104,3 +1091,237 @@ def decode(self, token_ids: Iterable[int]) -> str:
 (c) 估算你所用分词器的吞吐量（例如：bytes/second）。处理整个 The Pile 数据集（825GB 文本）大约需要多长时间？
 (d) 使用 TinyStories 和 OpenWebText 分词器，将各自的训练集和验证集编码为整数 token ID 序列。后续我们将使用这些数据来训练语言模型。建议将这些 token ID 序列化为数据类型为 `uint16` 的 NumPy 数组。为什么选择 `uint16` 是合适的？
 :::
+
+`dnnlpy` 也提供了一个命令行工具 `dnnlpy-cs336-a1-encode-bpe`，用于编码文本到 token ID。你可以使用该工具对 TinyStories 和 OpenWebText 数据集进行编码。完整的参数说明可以通过 `-h` 查询。
+
+使用以下命令，加载之前训练好的 TinyStories 分词器，将 TinyStories 数据集编码为整数 token ID，将结果保存为 NumPy 数组，并启用快速模式（多线程 + LRU 缓存）。
+
+```bash
+dnnlpy-cs336-a1-encode-bpe -d tinystories -f
+```
+
+这里的 `-f` 参数表示启用快速模式，即使用多线程和 LRU 缓存进行预分词。你也可以通过 `-j` 参数指定线程数，默认情况下会使用当前进程可使用的逻辑 CPU 数量。
+
+得到输出如下：
+
+```text
+[INFO] Loaded 'FastBPETokenizer' from tinystories-train-bpe-10000.json.
+[INFO] Loading the train split of tinystories.
+[INFO] Loaded 15,600,057 lines.
+[INFO] Encoding to uint16 token IDs with num_workers=16.
+[INFO] Encoding complete. Time: 52.0111 seconds (42.83 MB/s).
+[INFO] Memory (RSS): 283.41 MiB before encoding, 2.59 GiB peak during encoding (+2.32 GiB).
+[INFO] Encoded 2,227,753,162 bytes into 540,793,471 tokens (4.12 bytes/token).
+[INFO] Saved token IDs to tinystories-train-bpe-10000.npy.
+```
+
+同样，使用以下命令，加载之前训练好的 OpenWebText 分词器，将 OpenWebText 数据集编码为整数 token ID，将结果保存为 NumPy 数组，并启用快速模式（多线程 + LRU 缓存）。
+
+```bash
+dnnlpy-cs336-a1-encode-bpe -d openwebtext -f
+```
+
+得到输出如下：
+
+```text
+[INFO] Loaded 'FastBPETokenizer' from openwebtext-train-bpe-32000.json.
+[INFO] Loading the train split of openwebtext.
+[INFO] Loaded 94,568,885 lines.
+[INFO] Encoding to uint16 token IDs with num_workers=16.
+[INFO] Encoding complete. Time: 739.8075 seconds (16.11 MB/s).
+[INFO] Memory (RSS): 752.84 MiB before encoding, 9.40 GiB peak during encoding (+8.67 GiB).
+[INFO] Encoded 11,920,511,059 bytes into 2,727,120,452 tokens (4.37 bytes/token).
+[INFO] Saved token IDs to openwebtext-train-bpe-32000.npy.
+```
+
+通过对比实验，我们可以得到下面的表格：
+
+|          Run           | Workers |  Time   |   Speed    |    Tokens     | Bytes/token |
+| :--------------------: | :-----: | :-----: | :--------: | :-----------: | :---------: |
+| TinyStories validation |    1    |  2.5 s  | 9.18 MB/s  |   5,461,167   |    4.12     |
+| TinyStories validation |   16    |  0.7 s  | 31.19 MB/s |   5,461,167   |    4.12     |
+| OpenWebText validation |    1    | 77.3 s  | 3.75 MB/s  |  66,401,098   |    4.37     |
+| OpenWebText validation |   16    | 23.0 s  | 12.62 MB/s |  66,401,098   |    4.37     |
+|   TinyStories train    |   16    | 52.0 s  | 42.83 MB/s |  540,793,471  |    4.12     |
+|   OpenWebText train    |   16    | 739.8 s | 16.11 MB/s | 2,727,120,452 |    4.37     |
+
+: 表 1.7 TinyStories 与 OpenWebText 分词器对比实验结果
+
+从表中可以看出，使用多线程能够显著提高 BPE Tokenizer 的编码效率。相比单线程编码，使用 16 个线程时，TinyStories 和 OpenWebText 验证集的编码速度分别提升至原来的约 3.4 倍和 3.4 倍，且生成的 token 数量保持不变。此外，使用在 TinyStories 数据集上训练的 Tokenizer 对 OpenWebText 数据集进行编码时，虽然编码吞吐量没有明显变化，但生成的 token 数量增加了约 37.6%，每个 token 对应的平均字节数从 4.37 降至 3.17。这表明 BPE Tokenizer 的压缩效率与其训练语料的分布密切相关，在特定领域语料上训练得到的词表，在其他领域的语料上可能无法取得同样的压缩效果。对于完整的训练集，使用 16 个线程分别耗时约 52 秒和 740 秒完成 TinyStories 和 OpenWebText 的编码，吞吐量分别达到 42.83 MB/s 和 16.11 MB/s。
+
+综上，以下是对题目问题的解答：
+
+(a) 从两个数据集中分别随机抽取 10 份文档进行计算，TinyStories 的压缩比约为 4.14 bytes/token，OpenWebText 的压缩比约为 3.77 bytes/token。
+(b) 使用 TinyStories 分词器对 OpenWebText 进行分词时，压缩比从 4.37 降至 3.17 bytes/token，生成的 token 数量增加了约 38%。这是因为 TinyStories 词表对于 OpenWebText 中多样化的文本内容适配度较低，生词、名称和数字被拆分成了若干 tokens。
+(c) 多线程环境下，`FastBPETokenizer` 处理 OpenWebText 的吞吐量约为 16.1 MB/s，处理 TinyStories 的吞吐量约为 42.8 MB/s。按 OpenWebText 的处理速度计算，对总计 825 GB 的 The Pile 数据集进行分词，大约需要 14 小时。
+(d) 因为 `uint16` 数据类型可表示 0 到 65,535 之间的 token ID，这对于 10K 和 32K 规模的词表均已足够。与 `uint32` 相比，它在不丢失信息的情况下将存储需求降低了 50%。
+
+## 1.8 附录：FastBPETokenizer 的优化思路
+
+前面我们分别实现了 `BPETrainer` 和 `BPETokenizer`。在实际训练和编码时，我们使用的是对应的快速版本，也就是 `FastBPETrainer` 和 `FastBPETokenizer`。这一节，就介绍快速版本的优化思路。
+
+### 1.8.1 并行 Pre-tokenization
+
+回顾 1.5.4.2 节中的例子，`' low'` 在第一行文本中出现了 4 次。每遇到一次 `' low'`，我们都会调用一次 `word_to_tokens`，得到相同的 `(b' ', b'l', b'o', b'w')`。既然我们只关心每个 pre-token 的出现频率，能否先统计字符串的出现频率，最后再调用 `word_to_tokens` 呢？
+
+因此，在 `FastBPETrainer` 中，我们将每个 batch 交给一个 worker thread 进行预分词，从而直接使用 `Counter(self._iter_words(texts))` 统计各个 pre-token 的出现频率。随后，在主线程中合并各个 batch 的统计结果。以 Python 3.14 及以上版本为例：
+
+```python
+with ThreadPoolExecutor(self.num_workers) as executor:
+    for counts in executor.map(
+        self._count_words,
+        batches,
+        buffersize=4 * self.num_workers,
+    ):
+        counter.update(counts)
+```
+
+这样，在合并完所有 batch 的统计结果后，每个不同的 pre-token 只需要调用一次 `word_to_tokens`：
+
+```python
+word_freq = {word_to_tokens(word): count for word, count in counter.items()}
+return Counter(word_freq)
+```
+
+在 free-threaded Python 中使用多线程进行预分词时发现，如果每次需要匹配的文本很短，增加线程数并没有带来预期的加速比。通过 profiling 发现，是因为多个线程在调用 `findall` 时共享了 `regex` 库底层的同一个 `Pattern` 对象，导致了严重的锁竞争。
+
+为了解决这个问题，我们决定使用**线程局部存储（thread-local storage, TLS）**。我们在 `__init__` 方法中定义 `self._local = threading.local()`，并在 `_get_pattern` 函数中为每个线程分别编译并保存正则表达式：
+
+```python
+patterns = getattr(self._local, 'patterns', None)
+if patterns is None:
+    patterns = {}
+    self._local.patterns = patterns
+
+if source not in patterns:
+    patterns[source] = re.compile(
+        source.pattern,
+        flags=source.flags,
+        cache_pattern=False,
+    )
+
+return patterns[source]
+```
+
+这里需要注意的是，如果直接调用 `re.compile`，由于 `regex` 库会缓存编译结果，多个线程仍有可能得到同一个 `Pattern` 对象。因此，我们需要指定 `cache_pattern=False`。同一个线程在处理后续 batch 时，可以直接复用之前编译好的正则表达式。
+
+不过，在使用 Python 标准库 `re` 时，并没有观察到上述锁竞争问题。不过，GPT-2 的正则表达式中使用了 `\p{L}` 和 `\p{N}`，分别用于匹配 Unicode 中的字母和数字。这类 Unicode 属性转义直到 [Python 3.16](https://docs.python.org/3.16/library/re.html) 才得到标准库 `re` 的支持，因此这里仍然使用 `regex`。
+
+经过上述优化后，预分词阶段的主要瓶颈在于将 `pyarrow` 中的文本转换为 Python 的 `str` 对象，以及主线程调用 `counter.update(counts)` 合并各个 batch 的统计结果。
+
+### 1.8.2 优化 Merging Step
+
+在 1.5.4 节的实现中，每轮迭代我们都需要遍历所有的 word，重新统计相邻 token pair 的出现频率，随后使用 `max` 选择最佳 pair，并再次遍历所有的 word 进行合并。
+
+在前面的例子中，第一轮迭代选择的最佳 pair 为 `(b'o', b'w')`。这次合并不会影响 `' widest'` 中任何一个 pair 的出现频率。那么，如何找到所有包含 `(b'o', b'w')` 的 word 呢？
+
+在第一次统计相邻 token pair 的频率时，我们可以同时建立一个**倒排索引（inverted index）**：
+
+```python
+words = list(word_freq)
+freqs = [word_freq[word] for word in words]
+
+pair_counts: defaultdict[Pair, int] = defaultdict(int)
+pair_words: defaultdict[Pair, set[int]] = defaultdict(set)
+
+for idx, word in enumerate(words):
+    freq = freqs[idx]
+    for pair in pairwise(word):
+        pair_counts[pair] += freq
+        pair_words[pair].add(idx)
+```
+
+其中，`pair_counts[pair]` 记录该 pair 在整个语料中的出现频率，`pair_words[pair]` 记录所有包含该 pair 的 word 在 `words` 中的索引。需要注意的是，虽然 `(b'o', b'w')` 一共出现了 7 次，但对应的集合中只有 4 个索引，分别对应 `'low'`、`' low'`、`'lower'` 和 `' lower'`。
+
+为了避免每次都调用 `max` 遍历所有的 pair，我们使用 `heapq` 构建一个**最大堆（max-heap）**：
+
+```python
+heap = [(count, pair) for pair, count in pair_counts.items()]
+heapq.heapify_max(heap)
+```
+
+由于堆中的元素为 `(count, pair)`，因此当两个 pair 的出现频率相同时，字典序较大的 pair 会被优先选中。Python 比较 tuple 时，会先比较第一个元素，如果相等，再比较第二个元素。
+
+确定 `best_pair` 后，我们只需要遍历 `pair_words[best_pair]` 中的索引，更新对应的 word：
+
+```python
+for idx in tuple(pair_words[best_pair]):
+    old = words[idx]
+    new = self._merge_word(old, best_pair)
+    freq = freqs[idx]
+
+    old_pairs = list(pairwise(old))
+    new_pairs = list(pairwise(new))
+```
+
+例如，`' low'` 在一次合并前后的 token 序列分别为 `(b' ', b'l', b'o', b'w')` 和 `(b' ', b'l', b'ow')`。由于 `' low'` 出现了 4 次，我们将 `old_pairs` 中每个 pair 的频率减去 4，再将 `new_pairs` 中每个 pair 的频率加上 4。这样，`(b' ', b'l')` 的频率会保持不变，而 `(b'l', b'o')` 和 `(b'o', b'w')` 的频率分别减少了 4，`(b'l', b'ow')` 的频率增加了 4。与此同时，我们还需要更新倒排索引。由于在更新过程中会修改 `pair_words[best_pair]`，因此这里先将其转换为 tuple 再进行迭代。
+
+最后，我们将本轮更新涉及的 pair 及其更新后的非零频率重新压入堆中。那么，堆中原有的 `(count, pair)` 应该如何处理呢？这里采用**惰性删除（lazy deletion）**，即在取出堆顶元素时，判断其频率是否与 `pair_counts` 中记录的当前频率相同：
+
+```python
+best_pair = None
+while heap:
+    count, pair = heapq.heappop_max(heap)
+    if pair_counts.get(pair, 0) == count:
+        best_pair = pair
+        break
+```
+
+如果二者不同，则丢弃该元素，继续取出下一个堆顶元素。当堆中过期的元素过多时，我们再根据 `pair_counts` 重新建堆。
+
+### 1.8.3 缓存 Pre-token 的编码结果
+
+在训练时，我们可以先统计每个 pre-token 的出现频率。但在编码时，我们需要按照原文中的顺序返回所有的 token ID。例如，在编码 `'low low low low low'` 时，虽然我们需要依次返回 4 份 `' low'` 的编码结果，但只需要对 `' low'` 执行一次 BPE merge。这就意味着，如果我们在编码过程中缓存每个 pre-token 的编码结果，就可以避免重复计算。
+
+因此，在 `FastBPETokenizer` 的 `__init__` 方法中，我们使用 LRU 缓存父类 `_encode_word` 方法的返回值：
+
+```python
+self._encode_word_cached = lru_cache(cache_size)(super()._encode_word)
+```
+
+这里，缓存的键为预分词得到的字符串，值为对应的 token ID 序列（tuple）。当再次遇到相同的 pre-token 时，如果缓存命中，则直接返回之前的编码结果。在单线程下，`encode` 和 `encode_batch` 共用同一个缓存。默认情况下，最多缓存 65,536 个不同的 pre-token。当缓存已满时，优先移除最久没有被访问的 pre-token。
+
+### 1.8.4 并行编码
+
+与并行预分词类似，如果多个线程同时调用同一个 tokenizer 的 `encode` 方法，也会因为共享对象而产生锁竞争。在 `_create_worker` 中，我们首先对 tokenizer 进行浅拷贝，随后分别复制编码过程中频繁查询的两个字典：
+
+```python
+worker = copy.copy(self)
+worker.merge_ranks = dict(self.merge_ranks)
+worker.token_to_id = dict(self.token_to_id)
+```
+
+这里的两个字典分别用于查询 token pair 的合并顺序和 token 对应的 ID。由于字典的键和值都是不可变对象，因此浅拷贝即可。此外，我们还需要重新编译正则表达式，并为每个 tokenizer 单独创建一个 LRU 缓存：
+
+```python
+worker._encode_word_cached = lru_cache(self.cache_size)(
+    partial(BPETokenizer._encode_word, worker)
+)
+```
+
+如果每处理一个 chunk 都创建一个新的 tokenizer，那么除了需要重复复制字典和编译正则表达式外，上一个 chunk 中缓存的编码结果也无法复用。因此，我们使用一个列表 `_idle_workers` 作为对象池（object pool），保存当前空闲的 tokenizer：
+
+```python
+def _encode_chunk(self, texts: Sequence[str]) -> list[list[int]]:
+    """Encode a chunk of texts on the calling worker thread."""
+    try:
+        worker = self._idle_workers.pop()
+    except IndexError:
+        worker = self._create_worker()
+
+    try:
+        return [worker.encode(text) for text in texts]
+    finally:
+        self._idle_workers.append(worker)
+```
+
+每次处理一个 chunk 时，首先尝试从对象池中取出一个 tokenizer。如果对象池为空，则创建一个新的 tokenizer。编码结束后，在 `finally` 中将其放回对象池。这样，即使下一次调用 `encode_batch` 时重新创建了线程池，我们仍然可以复用之前的 tokenizer 及其缓存。
+
+在 1.7 节的实验中，每个 batch 编码完成后，主线程还需要将各个文本的 token ID 序列依次展开，转换为 NumPy 数组，并写入 `.npy` 文件：
+
+```python
+token_ids = np.fromiter(chain.from_iterable(encodings), dtype=dtype)
+token_ids.tofile(fp)
+```
+
+经过上述优化后，主线程将编码结果写入 NumPy 文件成为整个编码过程的主要瓶颈。
