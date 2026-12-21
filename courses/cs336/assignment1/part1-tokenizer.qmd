@@ -1,7 +1,7 @@
 ---
 author: jshn9515
 date: 2026-12-10
-date-modified: 2026-12-10
+date-modified: 2026-12-21
 open-graph:
   title: cs336-assignment1-part1-tokenizer
   description: "CS336 Assignment 1 Part 1: BPE Tokenizer"
